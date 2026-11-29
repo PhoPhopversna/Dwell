@@ -28,21 +28,8 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
- * Makes Keycloak match the code's permission list ({@link DwellPermissions}) at startup, so a new
- * permission needs no Keycloak step in any environment:
- *
- * <ol>
- *   <li>creates the scope holder role ({@link DwellPermissions#SCOPE_ROLE}) if missing;
- *   <li>creates every permission that's missing, with its description;
- *   <li>bundles every permission client role into the holder (also ones created by hand), so they
- *       all reach tokens: the holder is in the login client's scope;
- *   <li>gives a newly created permission to the roles in {@code initial-grants}.
- * </ol>
- *
- * It never deletes or renames anything, and never touches the login client: putting the holder in
- * its scope is a one-time setup step (WARN if missing). Needs "manage" on the permission client for
- * identity's admin client (docs/keycloak-setup.md, step 5.6). Failures are logged; startup goes on.
- * Runs after the admin bootstrap, which creates the default roles.
+ * Creates missing permissions in Keycloak at startup
+ * (docs/services/identity.md#permission-sync-every-startup).
  */
 @Slf4j
 @Component

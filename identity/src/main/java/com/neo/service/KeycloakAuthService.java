@@ -14,9 +14,6 @@ public interface KeycloakAuthService {
   /** Self-registration: the user gets the configured {@code app.registration.default-roles}. */
   public Mono<Void> register(RegisterRequest request);
 
-  /**
-   * Registers a user with exactly these realm roles instead of the registration defaults (e.g. the
-   * bootstrap admin). Never fed from a request body: callers decide the roles in code.
-   */
+  /** Registers with exactly these roles (e.g. the bootstrap admin); never from a request body. */
   public Mono<Void> register(RegisterRequest request, java.util.List<String> roles);
 }

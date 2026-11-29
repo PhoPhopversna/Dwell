@@ -9,12 +9,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-/**
- * Keycloak token to authorities: realm roles ({@code realm_access.roles}) become {@code
- * ROLE_<name>}, so {@code hasRole("ADMIN")} works; the permission client's roles ({@code
- * resource_access.<client>.roles}) become authorities as they are, so {@code
- * hasAuthority("product:create")} works.
- */
+/** Realm roles become ROLE_<name>; the permission client's roles become plain authorities. */
 public class KeycloakRoleConverter implements Converter<Jwt, Collection<GrantedAuthority>> {
 
   private final String permissionClient;

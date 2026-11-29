@@ -183,10 +183,11 @@
                         <endWithNewline/>
                     </java>
                 </configuration>
+                <!-- mvn verify fails on unformatted code; fix with mvn spotless:apply -->
                 <executions>
                     <execution>
                         <goals>
-                            <goal>apply</goal>
+                            <goal>check</goal>
                         </goals>
                     </execution>
                 </executions>

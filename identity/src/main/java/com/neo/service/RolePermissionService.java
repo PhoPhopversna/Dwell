@@ -7,10 +7,7 @@ import java.util.List;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-/**
- * Roles as bundles of permissions, managed like Jenkins' role strategy: the system defines the
- * permissions (client roles of the permission client), admins create roles and tick permissions.
- */
+/** Roles as bundles of permissions (docs/services/identity.md#roles-and-permissions). */
 public interface RolePermissionService {
 
   Flux<PermissionResponse> getPermissions();

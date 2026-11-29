@@ -26,10 +26,7 @@ import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
 import org.springframework.kafka.support.serializer.JsonDeserializer;
 import org.springframework.kafka.support.serializer.JsonSerializer;
 
-/**
- * Runs with Spring Boot's own Kafka auto-configuration, as in a service. No broker: KafkaAdmin
- * doesn't connect (auto-create off) and nothing is sent.
- */
+/** With Spring Boot's own Kafka auto-configuration and no broker. */
 class DwellKafkaAutoConfigurationTest {
 
   private final ApplicationContextRunner runner =

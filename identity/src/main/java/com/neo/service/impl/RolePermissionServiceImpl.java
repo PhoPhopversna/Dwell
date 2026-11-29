@@ -29,12 +29,7 @@ import org.springframework.web.reactive.function.BodyInserters;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-/**
- * Keycloak model: a permission is a client role of the permission client ({@code dwell-api}); a
- * role is a realm role, and "ticking" a permission adds it to the role's composites. Keycloak then
- * puts a user's permissions in their token, which every service checks. Nothing here is a fixed
- * list: roles are whatever admins create, permissions whatever the permission client holds.
- */
+/** Permissions are dwell-api client roles; ticking adds one to a realm role's composites. */
 @Slf4j
 @Service
 @SuppressWarnings({"rawtypes", "unchecked"})
@@ -225,10 +220,7 @@ public class RolePermissionServiceImpl implements RolePermissionService {
                 roleName, description, List.copyOf(new ArrayList<>(wanted))));
   }
 
-  /**
-   * Removing the permission that manages roles from a role you have yourself could leave nobody
-   * able to undo it, so it must be done by someone else (or in the Keycloak console).
-   */
+  /** Unticking role:write from your own role could lock everyone out, so it's refused. */
   private Mono<Void> refuseSelfLockout(String roleName, List<String> toRemove) {
     if (!toRemove.contains(DwellPermissions.ROLE_WRITE)) {
       return Mono.empty();

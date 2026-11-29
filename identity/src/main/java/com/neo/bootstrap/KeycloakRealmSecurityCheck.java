@@ -20,10 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-/**
- * Logs an ERROR at startup if the realm lets ordinary users administer it. Read-only; never stops
- * startup. Fix steps: docs/services/identity.md#keycloak-realm-security.
- */
+/** Logs an ERROR if the realm lets ordinary users administer it (docs/services/identity.md). */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -140,10 +137,7 @@ public class KeycloakRealmSecurityCheck implements ApplicationRunner {
         .collectList();
   }
 
-  /**
-   * The login client must have full scope off (a user's tokens would carry every role they have,
-   * admin roles included) and no service account (that was the old admin client).
-   */
+  /** The login client needs full scope off and no service account. */
   private Mono<List<String>> loginClientProblems(String token) {
     String clientId = keycloakProperties.getClientId();
     return keycloak

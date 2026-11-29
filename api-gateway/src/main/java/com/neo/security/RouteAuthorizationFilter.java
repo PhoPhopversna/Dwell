@@ -19,10 +19,7 @@ import org.springframework.util.AntPathMatcher;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-/**
- * Route permissions: PUBLIC = no token needed, none = denied, otherwise the user needs one of the
- * route's permissions (from the token's {@code dwell-api} client roles) or gets 401/403.
- */
+/** Checks the caller's permissions against the route's (docs/services/api-gateway.md). */
 @Slf4j
 @Component
 public class RouteAuthorizationFilter implements GlobalFilter, Ordered {

@@ -14,12 +14,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 
-/**
- * WebSocket (STOMP) auth: the client sends {@code Authorization: Bearer <token>} as a STOMP header
- * on CONNECT (SockJS can't set HTTP headers). The token goes through the same checks as HTTP
- * requests, and the user needs {@code product:read} (the messages are product image updates). Every
- * later frame needs that authenticated session; a frame without it is refused.
- */
+/** STOMP CONNECT carries the bearer token; the user needs product:read. */
 @Slf4j
 public class WebSocketAuthInterceptor implements ChannelInterceptor {
 

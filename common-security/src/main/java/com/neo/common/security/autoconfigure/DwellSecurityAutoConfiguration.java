@@ -26,10 +26,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtAuthenticationConverterAdapter;
 
 /**
- * Gives every Dwell service the same JWT rules (signature via the realm's keys, expiry, issuer,
- * allowed client) and Keycloak role mapping, plus the gateway-only check when {@code
- * app.gateway-auth.enabled=true}. Each service still writes its own {@code SecurityConfig} with its
- * URL rules and plugs these beans in.
+ * Shared JWT rules, role mapping and the gateway-secret check (docs/services/common-security.md).
  */
 @AutoConfiguration(
     before = {
