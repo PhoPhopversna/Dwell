@@ -145,9 +145,11 @@ Messages about the client's own input are returned as they are (validation field
 | Property / env var | Default | Purpose |
 |---|---|---|
 | `spring.datasource.*` | localhost:5432/product-catalog | Database (`ddl-auto: update`) |
-| `spring.kafka.bootstrap-servers` | localhost:9092 | Kafka |
+| `spring.kafka.bootstrap-servers` (`KAFKA_BOOTSTRAP_SERVERS`) | localhost:9092 | Kafka. Only tunables are in `spring.kafka` (acks, group id, offset reset, `KAFKA_LISTENER_CONCURRENCY`); serializers, the correlation id, manual acks, retries and topic creation come from [common-kafka](common-kafka.md) |
+| `app.kafka.topics.*.name`, `app.kafka.trusted-packages` | `product-image-uploaded`, `product-image-deleted`, `alert-topic`; `com.neo.event` | Topics (created at startup when missing) and the event package consumers may read; see [common-kafka](common-kafka.md#configuration-appkafka) |
+| `KAFKA_TOPIC_PARTITIONS`, `KAFKA_TOPIC_REPLICAS` | 3, 1 | Size of new topics |
 | `minio.url`, `minio.access-key`, `minio.secret-key`, `minio.bucket` | localhost:9000, `images` | MinIO |
-| `KAFKA_RETRY_ATTEMPTS`, `KAFKA_RETRY_DELAY_MS`, `KAFKA_RETRY_MULTIPLIER`, `KAFKA_RETRY_MAX_DELAY_MS` | 4, 60000, 5, 1800000 | Retry topics |
+| `KAFKA_RETRY_ATTEMPTS`, `KAFKA_RETRY_DELAY_MS`, `KAFKA_RETRY_MULTIPLIER`, `KAFKA_RETRY_MAX_DELAY_MS` | 4, 60000, 5, 1800000 | `app.kafka.retry`: the policy of every `@DwellRetryableTopic` listener ([common-kafka](common-kafka.md#configuration-appkafka)) |
 | `app.kafka.partitions`, `app.kafka.replicas` | 3, 1 | Topic creation |
 | `GATEWAY_SECRET`, `GATEWAY_AUTH_ENABLED` | dev secret, `true` | Gateway-only access |
 | `KEYCLOAK_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_ISSUER` | localhost:8080, `Dwell`, `http://localhost:8080/realms/Dwell` | JWT check; see [common-security](common-security.md#configuration) |
@@ -161,10 +163,10 @@ Messages about the client's own input are returned as they are (validation field
 | `service.validator` | `ProductAttributeValidator`, `ImageFileValidator` |
 | `service` | `KafkaPublisher` |
 | `cosumer` | `ImageProcessingConsumer` (thumbnails, file cleanup, DLT handler) |
-| `config` | `KafkaRetryConfig`, `KafkaTopicConfig`, `MinioConfig`, `MinioBucketInitializer`, `WebSocketConfig`, `WebSocketAuthInterceptor` (JWT on STOMP CONNECT), `SecurityConfig` (JWT + permission rules), `OpenApiConfig`, `logging/*` (correlation id in Kafka) |
+| `config` | `MinioConfig`, `MinioBucketInitializer`, `WebSocketConfig`, `WebSocketAuthInterceptor` (JWT on STOMP CONNECT), `SecurityConfig` (JWT + permission rules), `OpenApiConfig`, `logging/*` (correlation id in Kafka) |
 | `exception` | `GlobalExceptionHandler`, `AppException`, `EntityNotFoundException`, `AttributeValidationException` |
 
-## Tests (164)
+## Tests (160)
 
 For how each test works (setup, action and checks), see [testing/product-catalog.md](../testing/product-catalog.md).
 
@@ -236,9 +238,7 @@ Each controller test checks status codes, the response wrapper and validation.
 - An event for a deleted image is skipped.
 - The DLT handler marks the image `FAILED` and notifies the frontend once, without republishing; a dead-lettered delete event is only logged.
 
-**`KafkaCorrelationIdTest`**
-- The producer copies the request's correlation id into the record header, never overwriting an existing one.
-- The consumer runs the listener under that id and clears it afterwards; it generates an id only when the record has none.
+The correlation-id interceptor tests moved to [common-kafka](../testing/common-kafka.md).
 
 ### Repositories (`@DataJpaTest`, real PostgreSQL)
 

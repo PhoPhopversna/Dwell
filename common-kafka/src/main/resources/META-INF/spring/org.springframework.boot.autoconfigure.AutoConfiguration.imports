@@ -1,0 +1,2 @@
+com.neo.common.kafka.autoconfigure.DwellKafkaAutoConfiguration
+com.neo.common.kafka.autoconfigure.DwellKafkaRetryAutoConfiguration

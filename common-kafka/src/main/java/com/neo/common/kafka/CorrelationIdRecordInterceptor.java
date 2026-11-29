@@ -1,4 +1,4 @@
-package com.neo.config.logging;
+package com.neo.common.kafka;
 
 import com.neo.logging.CorrelationId;
 import java.nio.charset.StandardCharsets;
@@ -10,9 +10,8 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.kafka.listener.KafkaBackoffException;
 import org.springframework.kafka.listener.RecordInterceptor;
-import org.springframework.stereotype.Component;
 
-@Component
+
 public class CorrelationIdRecordInterceptor implements RecordInterceptor<Object, Object> {
 
   private static final Logger LOG = LoggerFactory.getLogger("com.neo.logging.kafka");

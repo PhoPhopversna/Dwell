@@ -20,6 +20,7 @@
 	<modules>
 		<module>common-logging</module>
 		<module>common-security</module>
+		<module>common-kafka</module>
 		<module>api-gateway</module>
         <module>identity</module>
 		<module>product-catalog</module>

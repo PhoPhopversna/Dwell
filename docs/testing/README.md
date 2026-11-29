@@ -6,10 +6,11 @@ This guide explains how the tests are built and how each test works: what it set
 |---|---|---|
 | common-logging | 57 | [common-logging.md](common-logging.md) |
 | common-security | 24 | [common-security.md](common-security.md) |
+| common-kafka | 14 | [common-kafka.md](common-kafka.md) |
 | api-gateway | 22 | [api-gateway.md](api-gateway.md) |
 | identity | 73 | [identity.md](identity.md) |
-| product-catalog | 164 | [product-catalog.md](product-catalog.md) |
-| **Total** | **340** | |
+| product-catalog | 160 | [product-catalog.md](product-catalog.md) |
+| **Total** | **350** | |
 
 ## Running the tests
 
@@ -24,7 +25,7 @@ What has to be running:
 
 | Tests | Needs |
 |---|---|
-| common-logging, common-security, api-gateway, identity | Nothing: no database, Keycloak, Redis or Kafka |
+| common-logging, common-security, common-kafka, api-gateway, identity | Nothing: no database, Keycloak, Redis or Kafka |
 | product-catalog repository tests (`*RepositoryTest`) | **Docker.** Testcontainers starts a throwaway `postgres:16-alpine` |
 | product-catalog `ProductCatalogApplicationTests` | **Local PostgreSQL** on 5432 with the `product-catalog` database (it boots the whole app with the real config) |
 
@@ -155,10 +156,12 @@ That's how the tests prove "exactly one access line per request" and "every line
 ### 10. Kafka
 
 There's no Kafka broker in the tests:
-- **Interceptors** (`KafkaCorrelationIdTest`) are called directly with a `ProducerRecord` / `ConsumerRecord`.
+- **Interceptors** (`KafkaCorrelationIdTest`, common-kafka) are called directly with a `ProducerRecord` / `ConsumerRecord`.
 - **Listeners** (`ImageProcessingConsumerTest`) are called as plain methods with mocked MinIO and repository, and a `ConsumerRecord` built by hand for the DLT handler.
 
-The retry-topic flow itself (`KafkaRetryConfig`) was checked against a real broker by hand. See [Not covered](#not-covered).
+- **The shared setup** (`DwellKafkaAutoConfigurationTest`, common-kafka) runs with Spring Boot's own Kafka auto-configuration but no broker (`spring.kafka.admin.auto-create=false`).
+
+The retry-topic flow itself (common-kafka's retry configuration) and topic creation on a Kafka with auto-creation off were checked against a real broker by hand. See [Not covered](#not-covered).
 
 ## Conventions
 
@@ -184,6 +187,6 @@ These have no direct tests. Changes there need extra care, or a test first.
 | Rate limiting | `RateLimitServiceImpl`, `RateLimitFilter`, `rate_limiter.lua` | The limit itself and the 429 response (only the scheduling is tested) |
 | Gateway secret | `GatewaySecretHeaderFilter` | That the header is added and overwrites a client value |
 | Gateway route API | `RouteController` | HTTP layer |
-| Kafka | `KafkaPublisher`, `KafkaRetryConfig` | Failure logging; retry topics and DLT (checked by hand on a real broker) |
+| Kafka | `KafkaPublisher`, common-kafka's retry configuration and topic creation | Failure logging; retry topics and DLT (checked by hand on a real broker) |
 | Storage | `MinioBucketInitializer` | Bucket creation and anonymous-read policy |
 | Across services | – | No automated end-to-end tests; the full flow is checked with the Postman collection (`postman/`, not in git) |

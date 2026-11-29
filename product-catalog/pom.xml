@@ -36,6 +36,12 @@
 			<artifactId>common-security</artifactId>
 			<version>${project.version}</version>
 		</dependency>
+		<!-- JSON records, correlation id, manual acks, retries, topics (app.kafka) -->
+		<dependency>
+			<groupId>com.neo</groupId>
+			<artifactId>common-kafka</artifactId>
+			<version>${project.version}</version>
+		</dependency>
 
 		<!-- Database - PostgreSQL -->
 		<dependency>

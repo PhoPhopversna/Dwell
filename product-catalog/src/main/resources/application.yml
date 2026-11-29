@@ -21,53 +21,38 @@ spring:
           jwk-set-uri: ${KEYCLOAK_URL:http://localhost:8080}/realms/${KEYCLOAK_REALM:Dwell}/protocol/openid-connect/certs
           issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8080/realms/Dwell}
   kafka:
-    bootstrap-servers: localhost:9092
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       acks: all
       properties:
         enable.idempotence: true
-        # Adds X-Correlation-ID to every produced record
-        interceptor.classes: com.neo.config.logging.CorrelationIdProducerInterceptor
-        spring.json.add.type.headers: true
     consumer:
       group-id: default-group
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      # Undeserializable messages go to the DLT instead of blocking the partition
-      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
       auto-offset-reset: earliest
-      enable-auto-commit: false
-      properties:
-        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
-        spring.json.trusted.packages: "com.neo.event"
-        spring.json.use.type.headers: true
     listener:
-      ack-mode: manual_immediate
-      concurrency: 3
+      concurrency: ${KAFKA_LISTENER_CONCURRENCY:3}
 
 app:
   environment: ${APP_ENV:local}
+  # common-kafka (docs/services/common-kafka.md)
   kafka:
-    partitions: 3
-    replicas: 1
+    # Event classes consumers may deserialize
+    trusted-packages: [com.neo.event]
+    default-partitions: ${KAFKA_TOPIC_PARTITIONS:3}
+    default-replicas: ${KAFKA_TOPIC_REPLICAS:1}
+    topics:
+      image-uploaded:
+        name: product-image-uploaded
+      image-deleted:
+        name: product-image-deleted
+      alert:
+        name: alert-topic
     # Retry topics: attempt 1 + retries after 1m, 5m, 25m (capped at 30m), then <topic>.DLT
     retry:
       attempts: ${KAFKA_RETRY_ATTEMPTS:4}
       delay-ms: ${KAFKA_RETRY_DELAY_MS:60000}
       multiplier: ${KAFKA_RETRY_MULTIPLIER:5}
       max-delay-ms: ${KAFKA_RETRY_MAX_DELAY_MS:1800000}
-
-    image-uploaded:
-      topic: product-image-uploaded
-      dlt: product-image-uploaded.DLT
-    image-deleted:
-      topic: product-image-deleted
-      dlt: product-image-deleted.DLT
-    alert:
-      topic: alert-topic
-      dlt: alert-topic.DLT
-      group-id: alert-group
 
   gateway-auth:
     enabled: ${GATEWAY_AUTH_ENABLED:true}

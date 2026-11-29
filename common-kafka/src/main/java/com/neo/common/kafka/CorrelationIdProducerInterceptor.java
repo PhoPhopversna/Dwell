@@ -1,4 +1,4 @@
-package com.neo.config.logging;
+package com.neo.common.kafka;
 
 import com.neo.logging.CorrelationId;
 import java.nio.charset.StandardCharsets;
