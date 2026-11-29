@@ -116,7 +116,7 @@ mvn -pl identity test -Dtest=UserServiceImplTest
 
 How each test works: [testing guide](testing/README.md).
 
-Code is formatted with Spotless (Google Java Format). Run `mvn -pl <module> spotless:apply` before committing.
+Code is formatted with Spotless (Google Java Format), and `mvn verify` fails on unformatted code. Run `(cd <module> && mvn spotless:apply)` before committing. Keep code comments to one short line; longer explanations belong in these docs.
 
 ## Conventions
 

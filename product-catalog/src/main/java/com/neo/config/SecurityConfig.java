@@ -16,12 +16,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
-/**
- * product-catalog checks the user's JWT itself instead of trusting the gateway alone (the gateway
- * secret is checked first, by common-security). Permission-based, with the same permissions as the
- * gateway routes: {@code category:read/write} for categories and their attributes, {@code
- * product:read/write} for products, variants and images.
- */
+/** product-catalog's URL permission rules; token checks come from common-security. */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {

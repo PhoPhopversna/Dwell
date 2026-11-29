@@ -6,10 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * The {@code permissions} column of a route: comma-separated permissions (any one is enough), or
- * {@code PUBLIC} (no token needed). Empty = nobody.
- */
+/** A route's permissions column: comma-separated (any one is enough), PUBLIC, or empty = nobody. */
 public final class RoutePermissions {
 
   public static final String METADATA_KEY = "permissions";

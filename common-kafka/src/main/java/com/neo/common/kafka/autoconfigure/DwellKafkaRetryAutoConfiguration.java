@@ -18,8 +18,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 @AutoConfiguration
 @ConditionalOnClass(KafkaTemplate.class)
-// "ignored": the condition would otherwise see this class itself (it is a
-// RetryTopicConfigurationSupport)
+// "ignored": without it the condition finds this class itself
 @ConditionalOnMissingBean(
     value = RetryTopicConfigurationSupport.class,
     ignored = DwellKafkaRetryAutoConfiguration.class)

@@ -11,7 +11,6 @@ import org.slf4j.MDC;
 import org.springframework.kafka.listener.KafkaBackoffException;
 import org.springframework.kafka.listener.RecordInterceptor;
 
-
 public class CorrelationIdRecordInterceptor implements RecordInterceptor<Object, Object> {
 
   private static final Logger LOG = LoggerFactory.getLogger("com.neo.logging.kafka");

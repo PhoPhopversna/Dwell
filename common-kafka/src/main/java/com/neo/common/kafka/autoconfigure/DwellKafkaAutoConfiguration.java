@@ -33,7 +33,6 @@ import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
 import org.springframework.kafka.support.serializer.JsonDeserializer;
 import org.springframework.kafka.support.serializer.JsonSerializer;
 
-
 @AutoConfiguration(before = KafkaAutoConfiguration.class)
 @ConditionalOnClass(KafkaTemplate.class)
 @EnableConfigurationProperties(DwellKafkaProperties.class)
@@ -114,10 +113,7 @@ public class DwellKafkaAutoConfiguration {
     return new CorrelationIdRecordInterceptor();
   }
 
-  /**
-   * Boot's listener container factory (same name, so Boot doesn't create its own) plus manual acks.
-   * Everything from {@code spring.kafka.listener} still applies through the configurer.
-   */
+  /** Boot's listener container factory plus manual acks. */
   @Bean
   @ConditionalOnMissingBean(name = "kafkaListenerContainerFactory")
   ConcurrentKafkaListenerContainerFactory<Object, Object> kafkaListenerContainerFactory(

@@ -11,9 +11,6 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "app.registration")
 public class RegistrationProperties {
 
-  /**
-   * Realm roles every self-registered user gets (each bundles permissions, e.g. CUSTOMER = {@code
-   * category:read} + {@code product:read}). Empty = no role; an admin assigns one later.
-   */
+  /** Realm roles every self-registered user gets; empty = none. */
   private List<String> defaultRoles = List.of("CUSTOMER");
 }

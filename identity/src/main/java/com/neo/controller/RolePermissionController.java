@@ -16,10 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
-/**
- * Role/permission management, Jenkins style: create a role ({@code POST /api/roles}), then tick its
- * permissions here. Reading needs {@code role:read}, changing {@code role:write} (SecurityConfig).
- */
+/** Jenkins-style role/permission management (docs/services/identity.md#roles-and-permissions). */
 @RestController
 @RequestMapping("/api")
 public class RolePermissionController {

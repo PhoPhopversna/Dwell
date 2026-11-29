@@ -27,11 +27,7 @@ import org.springframework.web.reactive.function.BodyInserter;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-/**
- * A tiny in-memory Keycloak behind a mocked connector: the permission client's roles, the holder's
- * composites, realm roles' composites and the login client's scope. Writes go through postMono and
- * are recorded, so each test can check exactly what the sync changed.
- */
+/** An in-memory Keycloak behind a mocked connector; writes are recorded. */
 @SuppressWarnings({"rawtypes", "unchecked"})
 class KeycloakPermissionSyncTest {
 

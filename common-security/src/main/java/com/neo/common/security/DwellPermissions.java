@@ -4,25 +4,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The one list of permissions Dwell's services check: name and description. identity creates any
- * that are missing in Keycloak at startup (KeycloakPermissionSync), so adding a permission is: add
- * it here, use it in a service's SecurityConfig, deploy. No Keycloak step.
- *
- * <p>A permission is a client role of the Keycloak client {@link #CLIENT}. Roles (ADMIN, CUSTOMER
- * or any role an admin creates) are bundles of permissions, ticked in the role/permission matrix.
- * Services check permissions with {@code hasAuthority(...)}, never realm role names.
- */
+/** The permissions services check; identity creates missing ones in Keycloak at startup. */
 public final class DwellPermissions {
 
   /** The Keycloak client whose roles are the permissions. */
   public static final String CLIENT = "dwell-api";
 
-  /**
-   * Not a permission: a role of {@link #CLIENT} that bundles every permission. It sits in the login
-   * client's token scope, so a newly created permission reaches tokens without anyone changing the
-   * login client. Never assign it to users; it's hidden from the permission list.
-   */
+  /** Bundles every permission so new ones reach tokens; never assign it to users. */
   public static final String SCOPE_ROLE = "permission-scope";
 
   public static final String CATEGORY_READ = "category:read";

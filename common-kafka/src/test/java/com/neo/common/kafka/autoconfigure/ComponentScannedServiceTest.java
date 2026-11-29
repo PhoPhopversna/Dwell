@@ -14,13 +14,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.kafka.retrytopic.RetryTopicConfigurationSupport;
 
-/**
- * Dwell's services have their application class in {@code com.neo}, so their component scan also
- * covers this module's packages. Spring Boot keeps listed auto-configurations out of that scan;
- * anything else would be registered twice or back off from itself. This happened once: the retry
- * setup was a nested class, the scan picked it up, and Spring Kafka's default retry setup ran
- * instead (dead letters re-encoded as JSON, forwarded records not committed).
- */
+/** A service in package com.neo component-scans this module (docs/services/common-kafka.md). */
 class ComponentScannedServiceTest {
 
   /** What {@code @SpringBootApplication} in package com.neo does. */

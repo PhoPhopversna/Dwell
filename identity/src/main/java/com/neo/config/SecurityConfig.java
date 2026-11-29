@@ -15,12 +15,7 @@ import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.oauth2.server.resource.authentication.ReactiveJwtAuthenticationConverterAdapter;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 
-/**
- * identity checks the user's JWT itself instead of trusting the gateway alone (the gateway secret
- * is checked first, by common-security). Token rules (signature, issuer, expiry, client) and role
- * mapping come from common-security. Permission-based (see DwellPermissions). Paths are relative to
- * the /identity base path.
- */
+/** identity's URL permission rules; token checks come from common-security. */
 @Configuration
 @EnableWebFluxSecurity
 @EnableReactiveMethodSecurity

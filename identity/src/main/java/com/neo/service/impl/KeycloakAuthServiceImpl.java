@@ -301,10 +301,7 @@ public class KeycloakAuthServiceImpl implements KeycloakAuthService {
             });
   }
 
-  /**
-   * Deletes a Keycloak user whose registration couldn't be finished (default roles or the local row
-   * failed); 404 means already gone.
-   */
+  /** Deletes a Keycloak user whose registration couldn't finish; 404 means already gone. */
   private Mono<Void> rollbackKeycloakUser(
       String keycloakId, String username, String correlationId) {
     String url = keycloakProperties.getUserByIdEndpoint(keycloakId);

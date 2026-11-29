@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-
 @ConfigurationProperties(prefix = "app.kafka")
 public class DwellKafkaProperties {
 
@@ -18,21 +17,13 @@ public class DwellKafkaProperties {
   /** Replicas of a topic that doesn't set its own. */
   private short defaultReplicas = 1;
 
-  /**
-   * Topics created at startup when missing (existing ones are left as they are). Retry and DLT
-   * topics of {@code @RetryableTopic} listeners are created by Spring Kafka itself.
-   */
+  /** Topics created at startup when missing. */
   private Map<String, Topic> topics = new LinkedHashMap<>();
 
   /** The retry policy of {@link DwellRetryableTopic} listeners. */
   private Retry retry = new Retry();
 
-  /**
-   * Attempt 1, then retries after {@code delay-ms}, times {@code multiplier} each time, capped at
-   * {@code max-delay-ms}; after {@code attempts} the record goes to the DLT. Defaults: 4 attempts,
-   * retries after 1 min, 5 min, 25 min. Bound here so a wrong value fails at startup; the defaults
-   * must stay equal to {@link DwellRetryableTopic}'s.
-   */
+  /** Retry policy of @DwellRetryableTopic listeners; defaults must match the annotation's. */
   public static class Retry {
 
     private int attempts = 4;

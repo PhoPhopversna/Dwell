@@ -9,11 +9,7 @@ import org.springframework.kafka.annotation.RetryableTopic;
 import org.springframework.kafka.retrytopic.DltStrategy;
 import org.springframework.kafka.retrytopic.TopicSuffixingStrategy;
 
-/**
- * Spring Kafka finds {@code @RetryableTopic} through merged annotations, so a listener with only
- * {@code @DwellRetryableTopic} gets the whole policy, and the annotation's fallbacks match the
- * defaults in {@link DwellKafkaProperties.Retry}.
- */
+/** A listener with only @DwellRetryableTopic gets the whole retry policy. */
 class DwellRetryableTopicTest {
 
   @DwellRetryableTopic
