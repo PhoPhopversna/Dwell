@@ -1,4 +1,4 @@
-package com.neo.config.logging;
+package com.neo.common.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

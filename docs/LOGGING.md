@@ -144,7 +144,7 @@ Every error reaches the client in the service's normal wrapper (`success:false`,
 | MinIO unavailable during upload | 503 | `ProductImageServiceImpl` |
 | Anything unexpected | 500 | catch-all in each handler |
 
-**Kafka** (product-catalog, `KafkaRetryConfig` + `@RetryableTopic` on each listener):
+**Kafka** (product-catalog; the retry setup comes from [common-kafka](services/common-kafka.md), plus `@DwellRetryableTopic` on each listener):
 
 - **Retry topics, not in-place retries.** A failing message moves to the next topic and waits there, so the partition keeps flowing:
 
@@ -175,7 +175,7 @@ Header: **`X-Correlation-ID`** (HTTP headers are case-insensitive). MDC key: `co
 2. **identity** (WebFlux): the same filter. It reuses the forwarded ID and only generates one if the header is missing. Its WebClient forwards the ID on calls to Keycloak.
 3. **product-catalog** (servlet): `CorrelationIdServletFilter` puts the ID in the MDC for the request thread, returns it, and always clears the MDC in `finally`.
 4. **Kafka**:
-   - `CorrelationIdProducerInterceptor` copies the MDC ID into the record header. It is set with `spring.kafka.producer.properties.interceptor.classes`.
+   - `CorrelationIdProducerInterceptor` copies the MDC ID into the record header. Both interceptors come from [common-kafka](services/common-kafka.md), for every service that uses it.
    - `CorrelationIdRecordInterceptor`, which Spring Boot applies to every `@KafkaListener`, puts the header into the MDC before the listener runs. It logs one `kafka_message_processed` or `kafka_message_failed` line, and clears the MDC after the listener and error handling have finished.
 
 ### Background threads and calls to other services

@@ -9,7 +9,8 @@ Start here. This page explains how the system fits together and how to run it. E
 | [product-catalog](services/product-catalog.md) | Categories, attributes, products, variants, images (MinIO), Kafka image events |
 | [common-logging](services/common-logging.md) | Shared JSON logging, correlation id, masking (used by all three services) |
 | [common-security](services/common-security.md) | Shared JWT validation (Keycloak) and gateway-secret check (used by all three services) |
-| [Testing guide](testing/README.md) | How the tests are built, and what each of the 340 tests sets up, does and checks |
+| [common-kafka](services/common-kafka.md) | Shared Kafka setup: JSON records, correlation id, manual acks, retries and DLT, topics from config (used by product-catalog) |
+| [Testing guide](testing/README.md) | How the tests are built, and what each of the 350 tests sets up, does and checks |
 | [LOGGING.md](LOGGING.md) | Logging, Loki and Grafana, and the error-handling rules in depth |
 | [WebclientUsage.md](WebclientUsage.md) | Calling another service so the correlation id is forwarded |
 
@@ -39,6 +40,7 @@ all services ──JSON log files──▶ Grafana Alloy ──▶ Loki :3100 �
 | product-catalog | 8084 | Spring MVC, JPA, Kafka, MinIO | `product-catalog` |
 | common-logging | – | Library (Maven module) | – |
 | common-security | – | Library (Maven module) | – |
+| common-kafka | – | Library (Maven module) | – |
 
 ## Running locally
 
@@ -66,7 +68,7 @@ cp -n docker/infra/.env.example docker/infra/.env              # first time only
 ### 2. Services
 
 ```bash
-mvn install -DskipTests              # builds common-logging and common-security first, then the services
+mvn install -DskipTests              # builds common-logging, common-security and common-kafka first, then the services
 scripts/dwell.sh start all --build   # identity, product-catalog, api-gateway (in that order)
 scripts/dwell.sh status
 scripts/dwell.sh logs identity -f    # pretty-printed JSON logs
@@ -107,9 +109,10 @@ mvn -pl identity test -Dtest=UserServiceImplTest
 |---|---|---|
 | common-logging | 57 | Unit tests + Spring Boot auto-configuration tests |
 | common-security | 24 | Unit tests with real signed JWTs + auto-configuration tests |
+| common-kafka | 14 | Auto-configuration tests with Spring Boot's Kafka setup (no broker) + interceptor tests |
 | api-gateway | 22 | Unit tests |
 | identity | 73 | Unit tests (Keycloak and the database are mocked) |
-| product-catalog | 164 | Unit tests, `@WebMvcTest` controller tests, `@DataJpaTest` on a real PostgreSQL (Testcontainers) |
+| product-catalog | 160 | Unit tests, `@WebMvcTest` controller tests, `@DataJpaTest` on a real PostgreSQL (Testcontainers) |
 
 How each test works: [testing guide](testing/README.md).
 

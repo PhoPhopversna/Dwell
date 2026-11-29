@@ -1,10 +1,12 @@
-package com.neo.config;
+package com.neo.common.kafka.autoconfigure;
 
 import java.util.function.Consumer;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.apache.kafka.common.serialization.StringSerializer;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
@@ -14,16 +16,18 @@ import org.springframework.kafka.retrytopic.RetryTopicConfigurationSupport;
 import org.springframework.kafka.retrytopic.RetryTopicSchedulerWrapper;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
-/**
- * Non-blocking retries for the {@code @RetryableTopic} listeners (see docs/LOGGING.md). There are
- * no in-place retries on top, so each attempt happens exactly once.
- */
-@Configuration
-public class KafkaRetryConfig extends RetryTopicConfigurationSupport {
+@AutoConfiguration
+@ConditionalOnClass(KafkaTemplate.class)
+// "ignored": the condition would otherwise see this class itself (it is a
+// RetryTopicConfigurationSupport)
+@ConditionalOnMissingBean(
+    value = RetryTopicConfigurationSupport.class,
+    ignored = DwellKafkaRetryAutoConfiguration.class)
+public class DwellKafkaRetryAutoConfiguration extends RetryTopicConfigurationSupport {
 
   private final KafkaTemplate<String, byte[]> bytesTemplate;
 
-  public KafkaRetryConfig(ProducerFactory<?, ?> producerFactory) {
+  DwellKafkaRetryAutoConfiguration(ProducerFactory<?, ?> producerFactory) {
     // Records that failed deserialization only have their raw bytes: forward them as-is
     this.bytesTemplate =
         new KafkaTemplate<>(
@@ -54,7 +58,7 @@ public class KafkaRetryConfig extends RetryTopicConfigurationSupport {
   }
 
   @Bean
-  public RetryTopicSchedulerWrapper retryTopicSchedulerWrapper() {
+  RetryTopicSchedulerWrapper retryTopicSchedulerWrapper() {
     ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
     scheduler.setThreadNamePrefix("kafka-retry-");
     scheduler.initialize();

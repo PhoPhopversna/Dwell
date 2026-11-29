@@ -14,13 +14,13 @@ public class KafkaPublisher {
 
   private final KafkaTemplate<String, Object> kafkaTemplate;
 
-  @Value("${app.kafka.image-uploaded.topic}")
+  @Value("${app.kafka.topics.image-uploaded.name}")
   private String imageUploadedTopic;
 
-  @Value("${app.kafka.image-deleted.topic}")
+  @Value("${app.kafka.topics.image-deleted.name}")
   private String imageDeletedTopic;
 
-  @Value("${app.kafka.alert.topic}")
+  @Value("${app.kafka.topics.alert.name}")
   private String alertTopic;
 
   public KafkaPublisher(KafkaTemplate<String, Object> kafkaTemplate) {

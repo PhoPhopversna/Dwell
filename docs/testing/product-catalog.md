@@ -1,4 +1,4 @@
-# product-catalog tests (164)
+# product-catalog tests (160)
 
 `mvn -pl product-catalog test`. **Repository tests need Docker** (Testcontainers PostgreSQL); `ProductCatalogApplicationTests` needs your local PostgreSQL. See the [testing guide](README.md) for the patterns used. Service behaviour: [product-catalog](../services/product-catalog.md).
 
@@ -7,7 +7,7 @@
 | [Controllers](#controllers-webmvctest) | 5 | 45 |
 | [Services](#services-mockito) | 5 | 64 |
 | [Repositories](#repositories-datajpatest-on-real-postgresql) | 5 | 22 |
-| [Kafka, errors, security, startup](#kafka-errors-security-startup) | 5 | 26 |
+| [Kafka, errors, security, startup](#kafka-errors-security-startup) | 4 | 22 |
 
 ---
 
@@ -238,17 +238,6 @@ Calls the listener methods directly with mocked MinIO, repository and WebSocket 
 | `deletedImageIsSkipped` | The image row is gone | MinIO not touched; acknowledged |
 | `deadLetterMarksTheImageFailedOnceAndNeverRepublishes` | DLT record (`product-image-uploaded.DLT`) with an upload event and an exception header | Status set to `FAILED`; frontend notified on `/topic/products/{id}`; acknowledged |
 | `deadLetteredDeleteEventIsOnlyLogged` | DLT record with a delete event | No status change; acknowledged |
-
-### `KafkaCorrelationIdTest` (4)
-
-Calls the producer and consumer interceptors directly with hand-built records.
-
-| Test | How it works | Checks |
-|---|---|---|
-| `producerCopiesRequestIdFromMdcIntoRecordHeader` | MDC `req-42`, send a record | Header `X-Correlation-ID: req-42` |
-| `producerNeverOverwritesExistingHeaderAndSkipsWhenNoRequestContext` | Record already has a header; then an empty MDC | Original header kept; no header added without a request |
-| `endToEnd_consumerRunsListenerWithTheProducersIdAndClearsItAfterwards` | Produce with `trace-e2e`, clear the MDC (another thread), consume the same headers | Listener runs with `trace-e2e`; MDC empty afterwards |
-| `consumerGeneratesIdOnlyForRecordsWithoutOne` | Old record without a header | A new valid id while processing; cleared after a failure too |
 
 ### `GlobalExceptionHandlerTest` (12)
 

@@ -1,5 +1,6 @@
 package com.neo.cosumer;
 
+import com.neo.common.kafka.DwellRetryableTopic;
 import com.neo.entity.ProductImage;
 import com.neo.event.ProductImageDeletedEvent;
 import com.neo.event.ProductImageUploadedEvent;
@@ -23,13 +24,9 @@ import org.apache.kafka.common.header.Header;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.annotation.DltHandler;
 import org.springframework.kafka.annotation.KafkaListener;
-import org.springframework.kafka.annotation.RetryableTopic;
-import org.springframework.kafka.retrytopic.DltStrategy;
-import org.springframework.kafka.retrytopic.TopicSuffixingStrategy;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
-import org.springframework.retry.annotation.Backoff;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,20 +53,10 @@ public class ImageProcessingConsumer {
     this.messagingTemplate = messagingTemplate;
   }
 
-  @RetryableTopic(
-      attempts = "${app.kafka.retry.attempts:4}",
-      backoff =
-          @Backoff(
-              delayExpression = "${app.kafka.retry.delay-ms:60000}",
-              multiplierExpression = "${app.kafka.retry.multiplier:5}",
-              maxDelayExpression = "${app.kafka.retry.max-delay-ms:1800000}"),
-      retryTopicSuffix = "-retry",
-      dltTopicSuffix = ".DLT",
-      topicSuffixingStrategy = TopicSuffixingStrategy.SUFFIX_WITH_INDEX_VALUE,
-      dltStrategy = DltStrategy.FAIL_ON_ERROR,
-      numPartitions = "${app.kafka.partitions:3}",
-      replicationFactor = "${app.kafka.replicas:1}")
-  @KafkaListener(topics = "${app.kafka.image-uploaded.topic}", groupId = "image-processing-group")
+  @DwellRetryableTopic
+  @KafkaListener(
+      topics = "${app.kafka.topics.image-uploaded.name}",
+      groupId = "image-processing-group")
   @Transactional
   public void handle(ProductImageUploadedEvent event, Acknowledgment ack) {
 
@@ -177,20 +164,10 @@ public class ImageProcessingConsumer {
     }
   }
 
-  @RetryableTopic(
-      attempts = "${app.kafka.retry.attempts:4}",
-      backoff =
-          @Backoff(
-              delayExpression = "${app.kafka.retry.delay-ms:60000}",
-              multiplierExpression = "${app.kafka.retry.multiplier:5}",
-              maxDelayExpression = "${app.kafka.retry.max-delay-ms:1800000}"),
-      retryTopicSuffix = "-retry",
-      dltTopicSuffix = ".DLT",
-      topicSuffixingStrategy = TopicSuffixingStrategy.SUFFIX_WITH_INDEX_VALUE,
-      dltStrategy = DltStrategy.FAIL_ON_ERROR,
-      numPartitions = "${app.kafka.partitions:3}",
-      replicationFactor = "${app.kafka.replicas:1}")
-  @KafkaListener(topics = "${app.kafka.image-deleted.topic}", groupId = "product-image-cleanup")
+  @DwellRetryableTopic
+  @KafkaListener(
+      topics = "${app.kafka.topics.image-deleted.name}",
+      groupId = "product-image-cleanup")
   public void handle(ProductImageDeletedEvent event, Acknowledgment ack) {
     try {
       removeQuietly(event.objectName());
