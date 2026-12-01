@@ -18,7 +18,7 @@ import com.neo.entity.Product;
 import com.neo.entity.ProductImage;
 import com.neo.entity.ProductVariant;
 import com.neo.event.ImageEvents;
-import com.neo.event.ProductImageDeletedEvents;
+import com.neo.event.ProductImageDeletedEvent;
 import com.neo.exception.AttributeValidationException;
 import com.neo.mapper.ProductMapper;
 import com.neo.repository.CategoryRepository;
@@ -272,11 +272,11 @@ class ProductServiceImplTest {
       order
           .verify(imageEvents)
           .deleted(
-              new ProductImageDeletedEvents(a.getId(), product.getId(), "a.png", "thumb-a.png"));
+              new ProductImageDeletedEvent(a.getId(), product.getId(), "a.png", "thumb-a.png"));
       order
           .verify(imageEvents)
           .deleted(
-              new ProductImageDeletedEvents(b.getId(), product.getId(), "b.png", "thumb-b.png"));
+              new ProductImageDeletedEvent(b.getId(), product.getId(), "b.png", "thumb-b.png"));
     }
 
     @Test

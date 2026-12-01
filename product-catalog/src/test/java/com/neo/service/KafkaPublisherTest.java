@@ -19,7 +19,7 @@ class KafkaPublisherTest {
                 ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, "localhost:9092",
                 ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JsonSerializer.class,
                 ProducerConfig.INTERCEPTOR_CLASSES_CONFIG, "com.example.Interceptor"));
-    var outbox = new OutboxProperties(true, 1000, 50, 4000, 3_600_000, 7, 10);
+    var outbox = new OutboxProperties(true, 1000, 50, 4000, 3_600_000, 7, 10, 2000, 60000);
 
     KafkaPublisher publisher = new KafkaPublisher(boot, outbox);
 

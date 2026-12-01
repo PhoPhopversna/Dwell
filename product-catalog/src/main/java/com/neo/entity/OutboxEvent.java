@@ -50,6 +50,10 @@ public class OutboxEvent {
   @Column(name = "sent_at")
   private Instant sentAt;
 
+  // Set when the row can never be sent (bad payload, record too large...); the relay skips it
+  @Column(name = "failed_at")
+  private Instant failedAt;
+
   @Column(nullable = false)
   private int attempts;
 

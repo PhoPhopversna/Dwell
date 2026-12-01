@@ -10,7 +10,7 @@ Start here. This page explains how the system fits together and how to run it. E
 | [common-logging](services/common-logging.md) | Shared JSON logging, correlation id, masking (used by all three services) |
 | [common-security](services/common-security.md) | Shared JWT validation (Keycloak) and gateway-secret check (used by all three services) |
 | [common-kafka](services/common-kafka.md) | Shared Kafka setup: JSON records, correlation id, manual acks, retries and DLT, topics from config (used by product-catalog) |
-| [Testing guide](testing/README.md) | How the tests are built, and what each of the 350 tests sets up, does and checks |
+| [Testing guide](testing/README.md) | How the tests are built, and what each of the 369 tests sets up, does and checks |
 | [LOGGING.md](LOGGING.md) | Logging, Loki and Grafana, and the error-handling rules in depth |
 | [WebclientUsage.md](WebclientUsage.md) | Calling another service so the correlation id is forwarded |
 
@@ -109,10 +109,10 @@ mvn -pl identity test -Dtest=UserServiceImplTest
 |---|---|---|
 | common-logging | 57 | Unit tests + Spring Boot auto-configuration tests |
 | common-security | 24 | Unit tests with real signed JWTs + auto-configuration tests |
-| common-kafka | 14 | Auto-configuration tests with Spring Boot's Kafka setup (no broker) + interceptor tests |
+| common-kafka | 16 | Auto-configuration tests with Spring Boot's Kafka setup (no broker) + interceptor tests |
 | api-gateway | 22 | Unit tests |
 | identity | 73 | Unit tests (Keycloak and the database are mocked) |
-| product-catalog | 160 | Unit tests, `@WebMvcTest` controller tests, `@DataJpaTest` on a real PostgreSQL (Testcontainers) |
+| product-catalog | 177 | Unit tests, `@WebMvcTest` controller tests, `@DataJpaTest` on a real PostgreSQL (Testcontainers) |
 
 How each test works: [testing guide](testing/README.md).
 

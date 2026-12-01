@@ -1,13 +1,13 @@
-# product-catalog tests (160)
+# product-catalog tests (177)
 
 `mvn -pl product-catalog test`. **Repository tests need Docker** (Testcontainers PostgreSQL); `ProductCatalogApplicationTests` needs your local PostgreSQL. See the [testing guide](README.md) for the patterns used. Service behaviour: [product-catalog](../services/product-catalog.md).
 
 | Layer | Classes | Tests |
 |---|---|---|
 | [Controllers](#controllers-webmvctest) | 5 | 45 |
-| [Services](#services-mockito) | 5 | 64 |
-| [Repositories](#repositories-datajpatest-on-real-postgresql) | 5 | 22 |
-| [Kafka, errors, security, startup](#kafka-errors-security-startup) | 4 | 22 |
+| [Services](#services-mockito) | 8 | 75 |
+| [Repositories](#repositories-datajpatest-on-real-postgresql) | 6 | 25 |
+| [Kafka, errors, security, startup](#kafka-errors-security-startup) | 6 | 32 |
 
 ---
 
@@ -193,6 +193,29 @@ MinIO, repositories, `KafkaPublisher` and the mapper are mocked; bucket `images`
 | `nonImageOrEmptyFileIsRejectedBeforeAnythingIsStored` | `text/plain` file; empty png; no content type | 400 each time; MinIO and the database never touched |
 | `uploadedFileNameIsMadeSafeForTheObjectNameAndUrl` | `../my photo (1).png`, a Windows path, `null` | `my_photo__1_.png`, `a.jpg`, `image` |
 
+### `OutboxRelayTest` (8): the outbox relay
+
+Repository and `KafkaPublisher` mocked; a real `TransactionTemplate` on a mocked transaction manager; a test clock moved by hand; a Logback `ListAppender` captures the relay's log lines with their MDC. Settings: warn after 3 attempts, pause 2 s doubling to 8 s.
+
+| Test | How it works | Checks |
+|---|---|---|
+| `sendsRowsInOrderWithTheirCorrelationIdAndMarksThemSent` | Two rows, Kafka accepts | Sent in order, each with its own correlation id in the MDC; `sentAt` set |
+| `kafkaUnreachableRecordsTheFailureAndStopsTheBatch` | First row fails with `TimeoutException` | `attempts` 1, `lastError` set, not parked; the second row isn't sent |
+| `aRowThatCanNeverBeSentIsParkedAndTheNextOneStillGoesOut` | Untrusted type, unreadable payload, `RecordTooLargeException`, then a good row | The three are parked (`failedAt`), the good one is sent, the relay isn't paused, three ERRORs |
+| `whileKafkaIsUnreachableTheRelayPausesWithoutTouchingTheDatabase` | Kafka unreachable; poll again at once and after 1.5 s | Only one query until the pause (2 s + jitter) is over, then a second |
+| `thePauseDoublesUpToTheMaximum` | Five failures in a row | Pauses of 2, 4, 8, 8, 8 s, each plus at most 20% jitter |
+| `aLongOutageLogsOnePauseWarningAndTheRecoveryWithTheRowsCorrelationId` | Six failures, then Kafka accepts | Exactly two WARNs (pause, 3rd failure) and three INFOs (first failure, "sent after 6 failed attempts", resumed); every row line has the row's correlation id |
+| `cleanupDeletesRowsSentBeforeTheKeepPeriod` | Run the cleanup | Deletes rows sent before now − 7 days |
+| `switchedOffItDoesNothing` | `enabled = false` | No query, no send, no cleanup |
+
+### `ImageEventsTest` (2), `KafkaPublisherTest` (1)
+
+| Test | Checks |
+|---|---|
+| `eachEventGoesToItsTopicKeyedByTheImageId` | Upload and delete events go to their topics with the image id as key |
+| `aMissingTopicStopsStartup` | A missing topic name fails with the property to set |
+| `keepsBootsProducerSettingsWithTimeoutsThatEndBeforeTheRelayRetries` | Boot's settings kept; delivery timeout = send timeout, request timeout and max block = half of it |
+
 ---
 
 ## Repositories (`@DataJpaTest` on real PostgreSQL)
@@ -223,6 +246,9 @@ All extend `AbstractRepositoryTest`: one `postgres:16-alpine` container for ever
 | | `markReadyReturnsZeroWhenImageNoLongerExists` | Returns 0 (the consumer uses this to detect a deleted image) |
 | | `existsByIdReflectsDeletion` | true, then false after delete |
 | | `findByProductIdOrderByPositionAscReturnsGalleryOrder` | Positions 0, 1, 2 even when added out of order |
+| `OutboxEventRepositoryTest` (3) | `lockUnsentReturnsOnlyUnsentRowsOldestFirstUpToTheBatchSize` | Sent and parked rows skipped; oldest first; at most the batch size |
+| | `theJsonbPayloadRoundTrips` | The `jsonb` payload is read back intact |
+| | `deleteSentBeforeOnlyRemovesOldSentRows` | Only rows sent before the cutoff are deleted; recent and unsent rows stay |
 
 ---
 
@@ -238,6 +264,16 @@ Calls the listener methods directly with mocked MinIO, repository and WebSocket 
 | `deletedImageIsSkipped` | The image row is gone | MinIO not touched; acknowledged |
 | `deadLetterMarksTheImageFailedOnceAndNeverRepublishes` | DLT record (`product-image-uploaded.DLT`) with an upload event and an exception header | Status set to `FAILED`; frontend notified on `/topic/products/{id}`; acknowledged |
 | `deadLetteredDeleteEventIsOnlyLogged` | DLT record with a delete event | No status change; acknowledged |
+
+### `OutboxPropertiesTest` (3)
+
+Binds `app.outbox` with Spring's `Binder`, as at startup.
+
+| Test | Checks |
+|---|---|
+| `nothingSetGivesTheDefaults` | Every default, including the pause 2000 → 60000 ms |
+| `valuesFromYamlOrEnvironmentOverrideTheDefaults` | Set values win, others keep their defaults |
+| `valuesThatCantWorkStopStartupListingEveryProblem` | Batch size 0 and keep days 0 are both listed; a pause maximum below the start is refused |
 
 ### `GlobalExceptionHandlerTest` (12)
 

@@ -4,7 +4,7 @@ import com.neo.dto.ProductRequest;
 import com.neo.entity.Category;
 import com.neo.entity.Product;
 import com.neo.event.ImageEvents;
-import com.neo.event.ProductImageDeletedEvents;
+import com.neo.event.ProductImageDeletedEvent;
 import com.neo.mapper.ProductMapper;
 import com.neo.repository.CategoryRepository;
 import com.neo.repository.ProductRepository;
@@ -114,7 +114,7 @@ public class ProductServiceImpl implements ProductService {
                   .findById(productId)
                   .orElseThrow(
                       () -> new EntityNotFoundException("Product not found: " + productId));
-          List<ProductImageDeletedEvents> deletedEvents =
+          List<ProductImageDeletedEvent> deletedEvents =
               product.getImages().stream()
                   .map(i -> ProductImageServiceImpl.toDeletedEvent(i, productId))
                   .toList();

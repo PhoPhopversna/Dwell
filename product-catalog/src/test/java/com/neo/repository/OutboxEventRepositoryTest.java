@@ -16,12 +16,18 @@ class OutboxEventRepositoryTest extends AbstractRepositoryTest {
   @Autowired private TestEntityManager em;
 
   private OutboxEvent saved(String key, Instant sentAt) throws InterruptedException {
+    return saved(key, sentAt, null);
+  }
+
+  private OutboxEvent saved(String key, Instant sentAt, Instant failedAt)
+      throws InterruptedException {
     OutboxEvent row = new OutboxEvent();
     row.setTopic("product-image-uploaded");
     row.setMessageKey(key);
-    row.setType("com.neo.event.ProductImageUploadedEvents");
+    row.setType("com.neo.event.ProductImageUploadedEvent");
     row.setPayload("{\"objectName\":\"" + key + ".png\"}");
     row.setSentAt(sentAt);
+    row.setFailedAt(failedAt);
     em.persist(row);
     em.flush();
     Thread.sleep(5); // distinct created_at, so the order is defined
@@ -32,6 +38,7 @@ class OutboxEventRepositoryTest extends AbstractRepositoryTest {
   void lockUnsentReturnsOnlyUnsentRowsOldestFirstUpToTheBatchSize() throws Exception {
     saved("a", null);
     saved("sent", Instant.now());
+    saved("parked", null, Instant.now());
     saved("b", null);
     saved("c", null);
     em.clear();

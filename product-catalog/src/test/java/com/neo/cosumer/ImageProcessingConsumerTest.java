@@ -10,8 +10,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.neo.entity.ProductImage;
-import com.neo.event.ProductImageDeletedEvents;
-import com.neo.event.ProductImageUploadedEvents;
+import com.neo.event.ProductImageDeletedEvent;
+import com.neo.event.ProductImageUploadedEvent;
 import com.neo.repository.ProductImageRepository;
 import io.minio.MinioClient;
 import java.nio.charset.StandardCharsets;
@@ -33,8 +33,8 @@ class ImageProcessingConsumerTest {
   private final Acknowledgment ack = mock(Acknowledgment.class);
 
   private final UUID imageId = UUID.randomUUID();
-  private final ProductImageUploadedEvents uploaded =
-      new ProductImageUploadedEvents(imageId, UUID.randomUUID(), "a.png");
+  private final ProductImageUploadedEvent uploaded =
+      new ProductImageUploadedEvent(imageId, UUID.randomUUID(), "a.png");
 
   private ProductImage imageWithStatus(ProductImage.ImageStatus status) {
     ProductImage image = new ProductImage("http://minio/images/a.png", 0);
@@ -82,8 +82,8 @@ class ImageProcessingConsumerTest {
 
   @Test
   void deadLetteredDeleteEventIsOnlyLogged() {
-    ProductImageDeletedEvents deleted =
-        new ProductImageDeletedEvents(imageId, UUID.randomUUID(), "a.png", "thumb-a.png");
+    ProductImageDeletedEvent deleted =
+        new ProductImageDeletedEvent(imageId, UUID.randomUUID(), "a.png", "thumb-a.png");
 
     consumer.onDeadLetter(
         new ConsumerRecord<>("product-image-deleted.DLT", 0, 3L, imageId.toString(), deleted), ack);

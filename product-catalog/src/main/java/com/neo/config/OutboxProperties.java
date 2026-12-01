@@ -13,7 +13,9 @@ public record OutboxProperties(
     @DefaultValue("5000") long sendTimeoutMs,
     @DefaultValue("3600000") long cleanupIntervalMs,
     @DefaultValue("7") int keepSentDays,
-    @DefaultValue("10") int warnAfterAttempts) {
+    @DefaultValue("10") int warnAfterAttempts,
+    @DefaultValue("2000") long pauseInitialMs,
+    @DefaultValue("60000") long pauseMaxMs) {
 
   public OutboxProperties {
     List<String> problems = new ArrayList<>();
@@ -34,6 +36,12 @@ public record OutboxProperties(
     }
     if (warnAfterAttempts < 1) {
       problems.add("warn-after-attempts must be at least 1");
+    }
+    if (pauseInitialMs < 100) {
+      problems.add("pause-initial-ms must be at least 100");
+    }
+    if (pauseMaxMs < pauseInitialMs) {
+      problems.add("pause-max-ms must not be below pause-initial-ms");
     }
     if (!problems.isEmpty()) {
       throw new IllegalArgumentException("app.outbox: " + String.join("; ", problems));

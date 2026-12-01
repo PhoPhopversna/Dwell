@@ -2,8 +2,8 @@ package com.neo.cosumer;
 
 import com.neo.common.kafka.DwellRetryableTopic;
 import com.neo.entity.ProductImage;
-import com.neo.event.ProductImageDeletedEvents;
-import com.neo.event.ProductImageUploadedEvents;
+import com.neo.event.ProductImageDeletedEvent;
+import com.neo.event.ProductImageUploadedEvent;
 import com.neo.repository.ProductImageRepository;
 import io.minio.GetObjectArgs;
 import io.minio.MinioClient;
@@ -58,7 +58,7 @@ public class ImageProcessingConsumer {
       topics = "${app.kafka.topics.image-uploaded.name}",
       groupId = "image-processing-group")
   @Transactional
-  public void handle(ProductImageUploadedEvents event, Acknowledgment ack) {
+  public void handle(ProductImageUploadedEvent event, Acknowledgment ack) {
 
     ProductImage image = productImageRepository.findById(event.productImageId()).orElse(null);
     if (image == null) {
@@ -149,13 +149,13 @@ public class ImageProcessingConsumer {
         record.offset(),
         record.key(),
         reason == null ? null : new String(reason.value(), StandardCharsets.UTF_8));
-    if (record.value() instanceof ProductImageUploadedEvents event) {
+    if (record.value() instanceof ProductImageUploadedEvent event) {
       markFailed(event);
     }
     ack.acknowledge();
   }
 
-  public void markFailed(ProductImageUploadedEvents event) {
+  public void markFailed(ProductImageUploadedEvent event) {
     if (productImageRepository.updateStatus(event.productImageId(), ProductImage.ImageStatus.FAILED)
         > 0) {
       messagingTemplate.convertAndSend(
@@ -168,7 +168,7 @@ public class ImageProcessingConsumer {
   @KafkaListener(
       topics = "${app.kafka.topics.image-deleted.name}",
       groupId = "product-image-cleanup")
-  public void handle(ProductImageDeletedEvents event, Acknowledgment ack) {
+  public void handle(ProductImageDeletedEvent event, Acknowledgment ack) {
     try {
       removeQuietly(event.objectName());
       removeQuietly(event.thumbnailObjectName());

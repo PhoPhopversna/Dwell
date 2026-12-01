@@ -58,8 +58,9 @@ app:
     topics:
       image-uploaded: { name: product-image-uploaded }
       image-deleted:  { name: product-image-deleted }
-      alert:          { name: alert-topic }
 ```
+
+Code looks a topic name up with `DwellKafkaProperties.topic("image-uploaded")`, which fails with `app.kafka.topics.image-uploaded.name is not set` when it's missing (product-catalog does it once, in `ImageEvents`). Annotations keep the placeholder `${app.kafka.topics.<key>.name}`.
 
 ## Adding Kafka to a service
 
@@ -77,6 +78,6 @@ app:
 | `com.neo.common.kafka` | `DwellKafkaProperties` (`app.kafka`), `DwellRetryableTopic`, `CorrelationIdProducerInterceptor`, `CorrelationIdRecordInterceptor` |
 | `com.neo.common.kafka.autoconfigure` | `DwellKafkaAutoConfiguration` (clients, listeners, topics), `DwellKafkaRetryAutoConfiguration` (retries), both registered in `META-INF/spring/...AutoConfiguration.imports`) |
 
-## Tests (14)
+## Tests (16)
 
 `mvn -pl common-kafka test`, no broker needed. Details: [common-kafka tests](../testing/common-kafka.md).

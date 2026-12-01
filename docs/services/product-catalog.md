@@ -100,20 +100,19 @@ GET routes are open to `CUSTOMER` and `ADMIN`; everything else is `ADMIN` only (
 ## Image pipeline (Kafka)
 
 ```
-upload ─▶ MinIO putObject + statObject ─▶ product_images row (PROCESSING) ─▶ commit
-                                                                             │ after commit
-                                                                             ▼
-                                                          Kafka: product-image-uploaded
-                                                                             │
+upload ─▶ MinIO putObject + statObject ─▶ product_images row (PROCESSING) + outbox row ─▶ commit
+                                                                                         │ relay
+                                                                                         ▼
+                                                                  Kafka: product-image-uploaded
+                                                                                         │
                      ImageProcessingConsumer: read original → 300×300 JPEG thumbnail → MinIO
                      → row READY + thumbnail_url → WebSocket /topic/products/{productId}
 
-delete image/product ─▶ row deleted ─▶ commit ─▶ Kafka: product-image-deleted
+delete image/product ─▶ row deleted + outbox row ─▶ commit ─▶ relay ─▶ Kafka: product-image-deleted
                      ─▶ consumer removes original + thumbnail from MinIO ─▶ WebSocket "DELETED"
 ```
 
-- **Events are published only after the database commit,** so the consumer never sees a row that isn't saved yet, and files are never deleted for a rolled-back delete.
-- **Publish failures** are logged at ERROR with topic and key, and don't fail the request.
+- **Events go through the [outbox](#outbox):** they're saved in the same transaction as the change, so an event is never lost (Kafka down, service crash) and never sent for a rolled-back change. The consumer only ever sees committed rows.
 - **Retries:** a failing message goes through `-retry-0` (1 min), `-retry-1` (5 min) and `-retry-2` (25 min), then `<topic>.DLT`.
   - The DLT handler logs once at ERROR, marks an image `FAILED` and notifies the frontend.
   - A message is never processed twice: offsets are committed when forwarded, and an upload for an already `READY` image is skipped.
@@ -126,6 +125,44 @@ delete image/product ─▶ row deleted ─▶ commit ─▶ Kafka: product-imag
 - Messages look like `{"imageId": ..., "status": "READY", "thumbnailUrl": ...}`, or status `FAILED` / `DELETED`.
 
 **Image URLs** are plain public links (`<minio.url>/images/<object>`). `MinioBucketInitializer` creates the bucket at startup and allows anonymous read only (`s3:GetObject`).
+
+## Outbox
+
+Sending to Kafka right after the commit lost the event whenever the service died or Kafka was unreachable at that moment (the image stayed `PROCESSING` forever). Now:
+
+```
+service (inside its transaction) ─▶ ImageEvents ─▶ OutboxPublisher ─▶ outbox_events row
+                                                                       (commits with the change)
+OutboxRelay, every poll-interval-ms ─▶ unsent rows, oldest first (FOR UPDATE SKIP LOCKED)
+   ─▶ KafkaPublisher.sendAndWait (waits for Kafka's ack) ─▶ sent_at = now
+```
+
+| Class | Role |
+|---|---|
+| `event/ImageEvents` | The only place that knows each image event's topic and key (the image id). Services call `imageEvents.uploaded(...)` / `deleted(...)` inside their transaction |
+| `service/OutboxPublisher` | Saves the row; `Propagation.MANDATORY`, so it fails outside a transaction |
+| `service/OutboxRelay` | Sends rows in order, parks bad rows, pauses while Kafka is unreachable, deletes old sent rows |
+| `service/KafkaPublisher` | The relay's sender: its own producer (Boot's settings, correlation-id interceptor) whose timeouts end before the relay retries, so a timed-out record is never sent later as an extra copy |
+| `entity/OutboxEvent`, `repository/OutboxEventRepository` | Table `outbox_events`: topic, key, type, `jsonb` payload, correlation id, `created_at`, `sent_at`, `failed_at`, `attempts`, `last_error` |
+| `config/OutboxProperties` | `app.outbox` settings (see [Configuration](#configuration)) |
+
+**What the relay does with each row:**
+
+| Result | What happens | Log |
+|---|---|---|
+| Kafka acked | `sent_at` set | DEBUG; INFO "sent after N failed attempts" if it had failed before |
+| **Kafka unreachable** (timeout, network) | `attempts`+1, `last_error`; the batch stops (later events must not overtake it) and the relay **pauses**: no transaction, no query for `pause-initial-ms`, doubling up to `pause-max-ms`, with up to 20% jitter | One WARN "Kafka unreachable: outbox paused", one INFO "resumed"; per row one INFO on the first failure and one WARN at `warn-after-attempts` |
+| **The row can never be sent** (unreadable payload, class not in `app.kafka.trusted-packages`, record too large, invalid topic) | **Parked**: `failed_at` set, the next row is sent | One ERROR "parked, it can never be sent" |
+
+Every log line about a row carries the row's stored correlation id, and the sent record gets it in its `X-Correlation-ID` header, so one search finds the request, the retries and the consumer.
+
+**Delivery:** at least once. Each record is sent exactly once in normal operation and during Kafka outages; a crash after Kafka's ack but before `sent_at` is committed sends it again, which the consumer skips (an image that's already `READY`). Two instances never send the same row at the same time (`SKIP LOCKED`).
+
+**Parked rows** stay in the table for inspection (`select * from outbox_events where failed_at is not null`). To send one again after fixing the cause: `update outbox_events set failed_at = null where id = '...'`.
+
+**Sent rows** are deleted after `keep-sent-days` (every `cleanup-interval-ms`).
+
+**Renaming an event class** changes the `type` stored in unsent rows: send everything first (`select count(*) from outbox_events where sent_at is null and failed_at is null` must be 0), or those rows will be parked.
 
 ## Errors
 
@@ -146,8 +183,9 @@ Messages about the client's own input are returned as they are (validation field
 |---|---|---|
 | `spring.datasource.*` | localhost:5432/product-catalog | Database (`ddl-auto: update`) |
 | `spring.kafka.bootstrap-servers` (`KAFKA_BOOTSTRAP_SERVERS`) | localhost:9092 | Kafka. Only tunables are in `spring.kafka` (acks, group id, offset reset, `KAFKA_LISTENER_CONCURRENCY`); serializers, the correlation id, manual acks, retries and topic creation come from [common-kafka](common-kafka.md) |
-| `app.kafka.topics.*.name`, `app.kafka.trusted-packages` | `product-image-uploaded`, `product-image-deleted`, `alert-topic`; `com.neo.event` | Topics (created at startup when missing) and the event package consumers may read; see [common-kafka](common-kafka.md#configuration-appkafka) |
+| `app.kafka.topics.*.name`, `app.kafka.trusted-packages` | `product-image-uploaded`, `product-image-deleted`; `com.neo.event` | Topics (created at startup when missing) and the event package consumers may read; see [common-kafka](common-kafka.md#configuration-appkafka) |
 | `KAFKA_TOPIC_PARTITIONS`, `KAFKA_TOPIC_REPLICAS` | 3, 1 | Size of new topics |
+| `app.outbox.*` (`OUTBOX_*`) | enabled, poll 1000 ms, batch 50, send timeout 5000 ms, cleanup every 1 h, keep 7 days, warn after 10 attempts, pause 2000 ms → 60000 ms | [Outbox](#outbox) relay. Bad values stop startup |
 | `minio.url`, `minio.access-key`, `minio.secret-key`, `minio.bucket` | localhost:9000, `images` | MinIO |
 | `KAFKA_RETRY_ATTEMPTS`, `KAFKA_RETRY_DELAY_MS`, `KAFKA_RETRY_MULTIPLIER`, `KAFKA_RETRY_MAX_DELAY_MS` | 4, 60000, 5, 1800000 | `app.kafka.retry`: the policy of every `@DwellRetryableTopic` listener ([common-kafka](common-kafka.md#configuration-appkafka)) |
 | `app.kafka.partitions`, `app.kafka.replicas` | 3, 1 | Topic creation |
@@ -161,12 +199,14 @@ Messages about the client's own input are returned as they are (validation field
 | `controller` | `CategoryController`, `AttributeDefinitionController`, `ProductController`, `ProductVariantController`, `ProductImageController` |
 | `service.impl` | `CategoryServiceImpl`, `AttributeDefinitionServiceImpl`, `ProductServiceImpl`, `ProductVariantServiceImpl`, `ProductImageServiceImpl` |
 | `service.validator` | `ProductAttributeValidator`, `ImageFileValidator` |
-| `service` | `KafkaPublisher` |
+| `service` | `OutboxPublisher`, `OutboxRelay`, `KafkaPublisher` ([outbox](#outbox)) |
+| `event` | `ImageEvents` (topic and key per event), `ProductImageUploadedEvent`, `ProductImageDeletedEvent` |
+| `entity`, `repository` | `OutboxEvent`, `OutboxEventRepository` (plus the catalog entities and repositories) |
 | `cosumer` | `ImageProcessingConsumer` (thumbnails, file cleanup, DLT handler) |
 | `config` | `MinioConfig`, `MinioBucketInitializer`, `WebSocketConfig`, `WebSocketAuthInterceptor` (JWT on STOMP CONNECT), `SecurityConfig` (JWT + permission rules), `OpenApiConfig`, `logging/*` (correlation id in Kafka) |
 | `exception` | `GlobalExceptionHandler`, `AppException`, `EntityNotFoundException`, `AttributeValidationException` |
 
-## Tests (160)
+## Tests (177)
 
 For how each test works (setup, action and checks), see [testing/product-catalog.md](../testing/product-catalog.md).
 
@@ -239,6 +279,14 @@ Each controller test checks status codes, the response wrapper and validation.
 - The DLT handler marks the image `FAILED` and notifies the frontend once, without republishing; a dead-lettered delete event is only logged.
 
 The correlation-id interceptor tests moved to [common-kafka](../testing/common-kafka.md).
+
+**Outbox** (`OutboxRelayTest`, `OutboxEventRepositoryTest`, `ImageEventsTest`, `KafkaPublisherTest`, `OutboxPropertiesTest`)
+- Rows are sent in order with their own correlation id and marked sent.
+- Kafka unreachable: the failure is recorded, the batch stops, and the relay pauses without touching the database; the pause doubles up to the maximum.
+- A row that can never be sent (untrusted type, unreadable payload, record too large) is parked and the next one still goes out.
+- A long outage logs one pause WARN, one row WARN and the recovery, all with the row's correlation id.
+- The query returns only unsent, unparked rows, oldest first; the cleanup removes only old sent rows (real PostgreSQL).
+- The sender keeps Boot's producer settings with timeouts that end before the relay retries.
 
 ### Repositories (`@DataJpaTest`, real PostgreSQL)
 

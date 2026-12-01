@@ -4,8 +4,8 @@ import com.neo.dto.ProductImageResponse;
 import com.neo.entity.Product;
 import com.neo.entity.ProductImage;
 import com.neo.event.ImageEvents;
-import com.neo.event.ProductImageDeletedEvents;
-import com.neo.event.ProductImageUploadedEvents;
+import com.neo.event.ProductImageDeletedEvent;
+import com.neo.event.ProductImageUploadedEvent;
 import com.neo.exception.AppException;
 import com.neo.mapper.ProductMapper;
 import com.neo.repository.ProductImageRepository;
@@ -94,7 +94,7 @@ public class ProductImageServiceImpl implements ProductImageService {
     ProductImage saved = productImageRepository.save(image);
 
     // Outbox row in the same transaction as the image row
-    imageEvents.uploaded(new ProductImageUploadedEvents(saved.getId(), productId, objectName));
+    imageEvents.uploaded(new ProductImageUploadedEvent(saved.getId(), productId, objectName));
     return productMapper.toResponse(saved);
   }
 
@@ -138,7 +138,7 @@ public class ProductImageServiceImpl implements ProductImageService {
                   .orElseThrow(() -> new EntityNotFoundException("Image not found: " + imageId));
 
           // Built before the delete: it reads the image's file names
-          ProductImageDeletedEvents event = toDeletedEvent(image, productId);
+          ProductImageDeletedEvent event = toDeletedEvent(image, productId);
           product.getImages().remove(image);
           productImageRepository.delete(image);
           // Close the gap so the next position (images.size()) stays unique
@@ -147,9 +147,9 @@ public class ProductImageServiceImpl implements ProductImageService {
         });
   }
 
-  static ProductImageDeletedEvents toDeletedEvent(ProductImage image, UUID productId) {
+  static ProductImageDeletedEvent toDeletedEvent(ProductImage image, UUID productId) {
     String objectName = image.getUrl().substring(image.getUrl().lastIndexOf('/') + 1);
-    return new ProductImageDeletedEvents(
+    return new ProductImageDeletedEvent(
         image.getId(), productId, objectName, "thumb-" + objectName);
   }
 

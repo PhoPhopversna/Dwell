@@ -1,4 +1,4 @@
-# common-kafka tests (14)
+# common-kafka tests (16)
 
 `mvn -pl common-kafka test`. No broker needed. See the [testing guide](README.md) for the patterns used. Module behaviour: [common-kafka](../services/common-kafka.md).
 
@@ -30,6 +30,13 @@
 | Test | How it works | Checks |
 |---|---|---|
 | `aServiceScanningComNeoGetsExactlyDwellsRetrySetup` | Start the context | Exactly one `RetryTopicConfigurationSupport`, and it's `DwellKafkaRetryAutoConfiguration`; one `DwellKafkaAutoConfiguration`. Guards the bug where a nested retry configuration was picked up by the scan and Spring Kafka's default ran instead |
+
+## `DwellKafkaPropertiesTest` (2)
+
+| Test | How it works | Checks |
+|---|---|---|
+| `aTopicIsLookedUpByItsKey` | Topic `image-uploaded` named `product-image-uploaded` | `topic("image-uploaded")` returns the name |
+| `aMissingOrNamelessTopicFailsWithTheKeyToSet` | An unknown key, then a topic without a name | `IllegalStateException` naming the property to set |
 
 ## `KafkaCorrelationIdTest` (4)
 

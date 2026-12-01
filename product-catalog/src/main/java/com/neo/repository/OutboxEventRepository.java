@@ -14,7 +14,8 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID> 
   // SKIP LOCKED: two instances never take the same rows; call it inside a transaction
   @Query(
       value =
-          "SELECT * FROM outbox_events WHERE sent_at IS NULL ORDER BY created_at, id"
+          "SELECT * FROM outbox_events WHERE sent_at IS NULL AND failed_at IS NULL"
+              + " ORDER BY created_at, id"
               + " LIMIT :batch FOR UPDATE SKIP LOCKED",
       nativeQuery = true)
   List<OutboxEvent> lockUnsent(@Param("batch") int batch);

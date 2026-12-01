@@ -6,8 +6,8 @@ import static org.mockito.Mockito.verify;
 
 import com.neo.common.kafka.DwellKafkaProperties;
 import com.neo.event.ImageEvents;
-import com.neo.event.ProductImageDeletedEvents;
-import com.neo.event.ProductImageUploadedEvents;
+import com.neo.event.ProductImageDeletedEvent;
+import com.neo.event.ProductImageUploadedEvent;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -36,8 +36,8 @@ class ImageEventsTest {
   void eachEventGoesToItsTopicKeyedByTheImageId() {
     UUID image = UUID.randomUUID();
     UUID product = UUID.randomUUID();
-    var uploaded = new ProductImageUploadedEvents(image, product, "a.png");
-    var deleted = new ProductImageDeletedEvents(image, product, "a.png", "thumb-a.png");
+    var uploaded = new ProductImageUploadedEvent(image, product, "a.png");
+    var deleted = new ProductImageDeletedEvent(image, product, "a.png", "thumb-a.png");
 
     events.uploaded(uploaded);
     events.deleted(deleted);

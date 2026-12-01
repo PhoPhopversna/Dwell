@@ -18,11 +18,11 @@ public class ImageEvents {
     this.deletedTopic = kafka.topic("image-deleted");
   }
 
-  public void uploaded(ProductImageUploadedEvents event) {
+  public void uploaded(ProductImageUploadedEvent event) {
     outbox.publish(uploadedTopic, event.productImageId().toString(), event);
   }
 
-  public void deleted(ProductImageDeletedEvents event) {
+  public void deleted(ProductImageDeletedEvent event) {
     outbox.publish(deletedTopic, event.productImageId().toString(), event);
   }
 }

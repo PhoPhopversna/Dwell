@@ -13,8 +13,8 @@ import com.neo.dto.ProductImageResponse;
 import com.neo.entity.Product;
 import com.neo.entity.ProductImage;
 import com.neo.event.ImageEvents;
-import com.neo.event.ProductImageDeletedEvents;
-import com.neo.event.ProductImageUploadedEvents;
+import com.neo.event.ProductImageDeletedEvent;
+import com.neo.event.ProductImageUploadedEvent;
 import com.neo.mapper.ProductMapper;
 import com.neo.repository.ProductImageRepository;
 import com.neo.repository.ProductRepository;
@@ -119,7 +119,7 @@ class ProductImageServiceImplTest {
     assertThat(added.getUrl()).isEqualTo(MINIO_URL + "/" + BUCKET + "/" + objectName);
     assertThat(added.getProduct()).isSameAs(product);
     verify(imageEvents)
-        .uploaded(new ProductImageUploadedEvents(added.getId(), product.getId(), objectName));
+        .uploaded(new ProductImageUploadedEvent(added.getId(), product.getId(), objectName));
   }
 
   @Test
@@ -221,7 +221,7 @@ class ProductImageServiceImplTest {
     order.verify(productImageRepository).delete(a);
     order
         .verify(imageEvents)
-        .deleted(new ProductImageDeletedEvents(a.getId(), product.getId(), "a.png", "thumb-a.png"));
+        .deleted(new ProductImageDeletedEvent(a.getId(), product.getId(), "a.png", "thumb-a.png"));
     assertThat(product.getImages()).containsExactly(b);
     assertThat(b.getPosition()).isZero();
   }

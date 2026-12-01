@@ -27,6 +27,8 @@ class OutboxPropertiesTest {
     assertThat(p.cleanupIntervalMs()).isEqualTo(3_600_000);
     assertThat(p.keepSentDays()).isEqualTo(7);
     assertThat(p.warnAfterAttempts()).isEqualTo(10);
+    assertThat(p.pauseInitialMs()).isEqualTo(2000);
+    assertThat(p.pauseMaxMs()).isEqualTo(60000);
   }
 
   @Test
@@ -51,5 +53,12 @@ class OutboxPropertiesTest {
         .isInstanceOf(BindException.class)
         .rootCause()
         .hasMessage("app.outbox: batch-size must be at least 1; keep-sent-days must be at least 1");
+    assertThatThrownBy(
+            () ->
+                bind(
+                    Map.of(
+                        "app.outbox.pause-initial-ms", "5000", "app.outbox.pause-max-ms", "1000")))
+        .rootCause()
+        .hasMessage("app.outbox: pause-max-ms must not be below pause-initial-ms");
   }
 }
