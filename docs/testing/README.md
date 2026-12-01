@@ -6,11 +6,11 @@ This guide explains how the tests are built and how each test works: what it set
 |---|---|---|
 | common-logging | 57 | [common-logging.md](common-logging.md) |
 | common-security | 24 | [common-security.md](common-security.md) |
-| common-kafka | 14 | [common-kafka.md](common-kafka.md) |
+| common-kafka | 16 | [common-kafka.md](common-kafka.md) |
 | api-gateway | 22 | [api-gateway.md](api-gateway.md) |
 | identity | 73 | [identity.md](identity.md) |
-| product-catalog | 160 | [product-catalog.md](product-catalog.md) |
-| **Total** | **350** | |
+| product-catalog | 177 | [product-catalog.md](product-catalog.md) |
+| **Total** | **369** | |
 
 ## Running the tests
 

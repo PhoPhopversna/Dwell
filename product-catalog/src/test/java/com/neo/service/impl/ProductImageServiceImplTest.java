@@ -3,7 +3,6 @@ package com.neo.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -13,12 +12,12 @@ import static org.mockito.Mockito.when;
 import com.neo.dto.ProductImageResponse;
 import com.neo.entity.Product;
 import com.neo.entity.ProductImage;
+import com.neo.event.ImageEvents;
 import com.neo.event.ProductImageDeletedEvent;
 import com.neo.event.ProductImageUploadedEvent;
 import com.neo.mapper.ProductMapper;
 import com.neo.repository.ProductImageRepository;
 import com.neo.repository.ProductRepository;
-import com.neo.service.KafkaPublisher;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
 import io.minio.StatObjectArgs;
@@ -50,7 +49,7 @@ class ProductImageServiceImplTest {
   @Mock private MinioClient minioClient;
   @Mock private ProductRepository productRepository;
   @Mock private ProductImageRepository productImageRepository;
-  @Mock private KafkaPublisher kafkaPublisher;
+  @Mock private ImageEvents imageEvents;
   @Mock private ProductMapper productMapper;
   @Mock private TransactionTemplate transactionTemplate;
   @InjectMocks private ProductImageServiceImpl service;
@@ -78,6 +77,8 @@ class ProductImageServiceImplTest {
   }
 
   private void runTransactionsInline() {
+    // executeWithoutResult is a default method: run the real one, which calls execute
+    org.mockito.Mockito.doCallRealMethod().when(transactionTemplate).executeWithoutResult(any());
     when(transactionTemplate.execute(any()))
         .thenAnswer(
             inv ->
@@ -117,11 +118,8 @@ class ProductImageServiceImplTest {
     assertThat(added.getPosition()).isEqualTo(1);
     assertThat(added.getUrl()).isEqualTo(MINIO_URL + "/" + BUCKET + "/" + objectName);
     assertThat(added.getProduct()).isSameAs(product);
-    // No transaction is active in a unit test, so the event is published immediately.
-    verify(kafkaPublisher)
-        .publishImageUploaded(
-            added.getId().toString(),
-            new ProductImageUploadedEvent(added.getId(), product.getId(), objectName));
+    verify(imageEvents)
+        .uploaded(new ProductImageUploadedEvent(added.getId(), product.getId(), objectName));
   }
 
   @Test
@@ -139,7 +137,7 @@ class ProductImageServiceImplTest {
         .extracting(e -> ((com.neo.exception.AppException) e).getStatus())
         .isEqualTo(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE);
     verify(productImageRepository, never()).save(any());
-    verifyNoInteractions(kafkaPublisher);
+    verifyNoInteractions(imageEvents);
     assertThat(product.getImages()).isEmpty();
   }
 
@@ -219,13 +217,11 @@ class ProductImageServiceImplTest {
 
     service.deleteImage(product.getId(), a.getId());
 
-    var order = org.mockito.Mockito.inOrder(productImageRepository, kafkaPublisher);
+    var order = org.mockito.Mockito.inOrder(productImageRepository, imageEvents);
     order.verify(productImageRepository).delete(a);
     order
-        .verify(kafkaPublisher)
-        .deleteImage(
-            eq(a.getId().toString()),
-            eq(new ProductImageDeletedEvent(a.getId(), product.getId(), "a.png", "thumb-a.png")));
+        .verify(imageEvents)
+        .deleted(new ProductImageDeletedEvent(a.getId(), product.getId(), "a.png", "thumb-a.png"));
     assertThat(product.getImages()).containsExactly(b);
     assertThat(b.getPosition()).isZero();
   }
@@ -239,7 +235,7 @@ class ProductImageServiceImplTest {
     assertThatThrownBy(() -> service.deleteImage(product.getId(), UUID.randomUUID()))
         .isInstanceOf(EntityNotFoundException.class);
     verify(productImageRepository, never()).delete(any());
-    verifyNoInteractions(kafkaPublisher);
+    verifyNoInteractions(imageEvents);
   }
 
   @Test

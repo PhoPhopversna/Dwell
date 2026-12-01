@@ -145,4 +145,13 @@ public class DwellKafkaProperties {
   public void setTopics(Map<String, Topic> topics) {
     this.topics = topics;
   }
+
+  /** The name of topic {@code app.kafka.topics.<key>}; fails clearly when it isn't set. */
+  public String topic(String key) {
+    Topic topic = topics.get(key);
+    if (topic == null || topic.getName() == null || topic.getName().isBlank()) {
+      throw new IllegalStateException("app.kafka.topics." + key + ".name is not set");
+    }
+    return topic.getName();
+  }
 }

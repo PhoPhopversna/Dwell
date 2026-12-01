@@ -1,70 +1,52 @@
 package com.neo.service;
 
-import com.neo.logging.CorrelationId;
-import com.neo.logging.context.CorrelationContext;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import com.neo.config.OutboxProperties;
+import jakarta.annotation.PreDestroy;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.core.ProducerFactory;
+import org.springframework.kafka.support.ProducerListener;
 import org.springframework.stereotype.Service;
 
-/** Runs after commit, so a failed publish is logged instead of failing the request. */
-@Slf4j
+/** The outbox relay's sender: waits for Kafka's ack, and a timed-out record is never sent later. */
 @Service
 public class KafkaPublisher {
 
+  private final DefaultKafkaProducerFactory<String, Object> producerFactory;
   private final KafkaTemplate<String, Object> kafkaTemplate;
+  private final long waitMs;
 
-  @Value("${app.kafka.topics.image-uploaded.name}")
-  private String imageUploadedTopic;
-
-  @Value("${app.kafka.topics.image-deleted.name}")
-  private String imageDeletedTopic;
-
-  @Value("${app.kafka.topics.alert.name}")
-  private String alertTopic;
-
-  public KafkaPublisher(KafkaTemplate<String, Object> kafkaTemplate) {
-    this.kafkaTemplate = kafkaTemplate;
+  public KafkaPublisher(ProducerFactory<?, ?> bootProducerFactory, OutboxProperties outbox) {
+    // Boot's settings (serializers, correlation-id interceptor), with the outbox's timeouts: the
+    // producer gives up on a record by the time the relay does, so a retry can't add a copy
+    Map<String, Object> configs = new HashMap<>(bootProducerFactory.getConfigurationProperties());
+    configs.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, (int) outbox.sendTimeoutMs());
+    configs.put(ProducerConfig.REQUEST_TIMEOUT_MS_CONFIG, (int) (outbox.sendTimeoutMs() / 2));
+    configs.put(ProducerConfig.MAX_BLOCK_MS_CONFIG, outbox.sendTimeoutMs() / 2);
+    this.producerFactory = new DefaultKafkaProducerFactory<>(configs);
+    this.kafkaTemplate = new KafkaTemplate<>(producerFactory);
+    // The relay logs failures itself; the default listener logs ERROR with the payload per retry
+    this.kafkaTemplate.setProducerListener(new ProducerListener<>() {});
+    // send() may block up to max.block.ms, then the producer fails the record at
+    // delivery.timeout.ms
+    this.waitMs = outbox.sendTimeoutMs() / 2 + outbox.sendTimeoutMs() + 1000;
   }
 
-  public void publishImageUploaded(String key, Object event) {
-    send(imageUploadedTopic, key, event);
+  /** Sends and waits for Kafka's ack; throws when the record wasn't stored. */
+  public void sendAndWait(String topic, String key, Object event) throws Exception {
+    kafkaTemplate.send(topic, key, event).get(waitMs, TimeUnit.MILLISECONDS);
   }
 
-  public void deleteImage(String key, Object event) {
-    send(imageDeletedTopic, key, event);
+  Map<String, Object> producerConfigs() {
+    return producerFactory.getConfigurationProperties();
   }
 
-  public void publishAlert(Object event) {
-    send(alertTopic, null, event);
-  }
-
-  private void send(String topic, String key, Object event) {
-    String type = event == null ? "null" : event.getClass().getSimpleName();
-    // The callback runs on the producer thread: carry the request's id over
-    String correlationId = CorrelationId.current();
-    try {
-      kafkaTemplate
-          .send(topic, key, event)
-          .whenComplete(
-              (result, ex) ->
-                  CorrelationContext.runWith(
-                      correlationId,
-                      () -> {
-                        if (ex != null) {
-                          log.error(
-                              "Failed to publish {} to topic {} (key {})", type, topic, key, ex);
-                        } else {
-                          log.debug(
-                              "Published {} to {}-{}@{}",
-                              type,
-                              topic,
-                              result.getRecordMetadata().partition(),
-                              result.getRecordMetadata().offset());
-                        }
-                      }));
-    } catch (RuntimeException ex) {
-      log.error("Failed to publish {} to topic {} (key {})", type, topic, key, ex);
-    }
+  @PreDestroy
+  void close() {
+    producerFactory.destroy();
   }
 }
