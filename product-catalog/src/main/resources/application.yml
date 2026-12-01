@@ -54,6 +54,16 @@ app:
       multiplier: ${KAFKA_RETRY_MULTIPLIER:5}
       max-delay-ms: ${KAFKA_RETRY_MAX_DELAY_MS:1800000}
 
+  # Transactional outbox relay (com.neo.config.OutboxProperties)
+  outbox:
+    enabled: ${OUTBOX_ENABLED:true}
+    poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:1000}
+    batch-size: ${OUTBOX_BATCH_SIZE:50}
+    send-timeout-ms: ${OUTBOX_SEND_TIMEOUT_MS:5000}
+    cleanup-interval-ms: ${OUTBOX_CLEANUP_INTERVAL_MS:3600000}
+    keep-sent-days: ${OUTBOX_KEEP_SENT_DAYS:7}
+    warn-after-attempts: ${OUTBOX_WARN_AFTER_ATTEMPTS:10}
+
   gateway-auth:
     enabled: ${GATEWAY_AUTH_ENABLED:true}
     header-name: X-Gateway-Secret

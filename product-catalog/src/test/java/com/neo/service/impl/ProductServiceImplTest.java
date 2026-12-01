@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -18,12 +17,12 @@ import com.neo.entity.Category;
 import com.neo.entity.Product;
 import com.neo.entity.ProductImage;
 import com.neo.entity.ProductVariant;
-import com.neo.event.ProductImageDeletedEvent;
+import com.neo.event.ImageEvents;
+import com.neo.event.ProductImageDeletedEvents;
 import com.neo.exception.AttributeValidationException;
 import com.neo.mapper.ProductMapper;
 import com.neo.repository.CategoryRepository;
 import com.neo.repository.ProductRepository;
-import com.neo.service.KafkaPublisher;
 import com.neo.service.ProductImageService;
 import com.neo.service.validator.ProductAttributeValidator;
 import jakarta.persistence.EntityNotFoundException;
@@ -53,7 +52,7 @@ class ProductServiceImplTest {
   @Mock private ProductRepository productRepository;
   @Mock private CategoryRepository categoryRepository;
   @Mock private ProductImageService productImageService;
-  @Mock private KafkaPublisher kafkaPublisher;
+  @Mock private ImageEvents imageEvents;
   @Mock private ProductAttributeValidator productAttributeValidator;
   @Mock private ProductMapper productMapper;
   @Mock private TransactionTemplate transactionTemplate;
@@ -246,6 +245,8 @@ class ProductServiceImplTest {
 
     @BeforeEach
     void runTransactionsInline() {
+      // executeWithoutResult is a default method: run the real one, which calls execute
+      org.mockito.Mockito.doCallRealMethod().when(transactionTemplate).executeWithoutResult(any());
       when(transactionTemplate.execute(any()))
           .thenAnswer(
               inv ->
@@ -266,18 +267,16 @@ class ProductServiceImplTest {
 
       service.deleteProduct(product.getId());
 
-      var order = inOrder(productRepository, kafkaPublisher);
+      var order = inOrder(productRepository, imageEvents);
       order.verify(productRepository).delete(product);
       order
-          .verify(kafkaPublisher)
-          .deleteImage(
-              eq(a.getId().toString()),
-              eq(new ProductImageDeletedEvent(a.getId(), product.getId(), "a.png", "thumb-a.png")));
+          .verify(imageEvents)
+          .deleted(
+              new ProductImageDeletedEvents(a.getId(), product.getId(), "a.png", "thumb-a.png"));
       order
-          .verify(kafkaPublisher)
-          .deleteImage(
-              eq(b.getId().toString()),
-              eq(new ProductImageDeletedEvent(b.getId(), product.getId(), "b.png", "thumb-b.png")));
+          .verify(imageEvents)
+          .deleted(
+              new ProductImageDeletedEvents(b.getId(), product.getId(), "b.png", "thumb-b.png"));
     }
 
     @Test
@@ -288,7 +287,7 @@ class ProductServiceImplTest {
       assertThatThrownBy(() -> service.deleteProduct(id))
           .isInstanceOf(EntityNotFoundException.class);
       verify(productRepository, never()).delete(any(Product.class));
-      verifyNoInteractions(kafkaPublisher);
+      verifyNoInteractions(imageEvents);
     }
   }
 }

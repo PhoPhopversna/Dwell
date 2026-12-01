@@ -3,13 +3,13 @@ package com.neo.service.impl;
 import com.neo.dto.ProductImageResponse;
 import com.neo.entity.Product;
 import com.neo.entity.ProductImage;
-import com.neo.event.ProductImageDeletedEvent;
-import com.neo.event.ProductImageUploadedEvent;
+import com.neo.event.ImageEvents;
+import com.neo.event.ProductImageDeletedEvents;
+import com.neo.event.ProductImageUploadedEvents;
 import com.neo.exception.AppException;
 import com.neo.mapper.ProductMapper;
 import com.neo.repository.ProductImageRepository;
 import com.neo.repository.ProductRepository;
-import com.neo.service.KafkaPublisher;
 import com.neo.service.ProductImageService;
 import com.neo.service.validator.ImageFileValidator;
 import io.minio.MinioClient;
@@ -28,8 +28,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -40,7 +38,7 @@ public class ProductImageServiceImpl implements ProductImageService {
   private final MinioClient minioClient;
   private final ProductRepository productRepository;
   private final ProductImageRepository productImageRepository;
-  private final KafkaPublisher kafkaPublisher;
+  private final ImageEvents imageEvents;
   private final ProductMapper productMapper;
   private final TransactionTemplate transactionTemplate;
 
@@ -54,13 +52,13 @@ public class ProductImageServiceImpl implements ProductImageService {
       MinioClient minioClient,
       ProductRepository productRepository,
       ProductImageRepository productImageRepository,
-      KafkaPublisher kafkaPublisher,
+      ImageEvents imageEvents,
       ProductMapper productMapper,
       TransactionTemplate transactionTemplate) {
     this.minioClient = minioClient;
     this.productRepository = productRepository;
     this.productImageRepository = productImageRepository;
-    this.kafkaPublisher = kafkaPublisher;
+    this.imageEvents = imageEvents;
     this.productMapper = productMapper;
     this.transactionTemplate = transactionTemplate;
   }
@@ -95,10 +93,8 @@ public class ProductImageServiceImpl implements ProductImageService {
     product.addImage(image);
     ProductImage saved = productImageRepository.save(image);
 
-    // Publish only after commit: the consumer skips rows it can't see
-    ProductImageUploadedEvent event =
-        new ProductImageUploadedEvent(saved.getId(), productId, objectName);
-    afterCommit(() -> kafkaPublisher.publishImageUploaded(saved.getId().toString(), event));
+    // Outbox row in the same transaction as the image row
+    imageEvents.uploaded(new ProductImageUploadedEvents(saved.getId(), productId, objectName));
     return productMapper.toResponse(saved);
   }
 
@@ -132,32 +128,28 @@ public class ProductImageServiceImpl implements ProductImageService {
 
   @Override
   public void deleteImage(UUID productId, UUID imageId) {
-    ProductImageDeletedEvent event =
-        transactionTemplate.execute(
-            status -> {
-              Product product = findProduct(productId);
-              ProductImage image =
-                  product.getImages().stream()
-                      .filter(i -> i.getId().equals(imageId))
-                      .findFirst()
-                      .orElseThrow(
-                          () -> new EntityNotFoundException("Image not found: " + imageId));
+    transactionTemplate.executeWithoutResult(
+        status -> {
+          Product product = findProduct(productId);
+          ProductImage image =
+              product.getImages().stream()
+                  .filter(i -> i.getId().equals(imageId))
+                  .findFirst()
+                  .orElseThrow(() -> new EntityNotFoundException("Image not found: " + imageId));
 
-              ProductImageDeletedEvent e = toDeletedEvent(image, productId);
-              product.getImages().remove(image);
-              productImageRepository.delete(image);
-              // Close the gap so the next position (images.size()) stays unique
-              renumber(product.getImages());
-              return e;
-            });
-
-    // After the transaction, so files are never removed for a rolled-back delete
-    kafkaPublisher.deleteImage(imageId.toString(), event);
+          // Built before the delete: it reads the image's file names
+          ProductImageDeletedEvents event = toDeletedEvent(image, productId);
+          product.getImages().remove(image);
+          productImageRepository.delete(image);
+          // Close the gap so the next position (images.size()) stays unique
+          renumber(product.getImages());
+          imageEvents.deleted(event);
+        });
   }
 
-  static ProductImageDeletedEvent toDeletedEvent(ProductImage image, UUID productId) {
+  static ProductImageDeletedEvents toDeletedEvent(ProductImage image, UUID productId) {
     String objectName = image.getUrl().substring(image.getUrl().lastIndexOf('/') + 1);
-    return new ProductImageDeletedEvent(
+    return new ProductImageDeletedEvents(
         image.getId(), productId, objectName, "thumb-" + objectName);
   }
 
@@ -170,20 +162,6 @@ public class ProductImageServiceImpl implements ProductImageService {
   private static void renumber(List<ProductImage> images) {
     for (int i = 0; i < images.size(); i++) {
       images.get(i).setPosition(i);
-    }
-  }
-
-  private static void afterCommit(Runnable action) {
-    if (TransactionSynchronizationManager.isSynchronizationActive()) {
-      TransactionSynchronizationManager.registerSynchronization(
-          new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-              action.run();
-            }
-          });
-    } else {
-      action.run();
     }
   }
 }

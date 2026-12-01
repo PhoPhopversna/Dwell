@@ -3,11 +3,11 @@ package com.neo.service.impl;
 import com.neo.dto.ProductRequest;
 import com.neo.entity.Category;
 import com.neo.entity.Product;
-import com.neo.event.ProductImageDeletedEvent;
+import com.neo.event.ImageEvents;
+import com.neo.event.ProductImageDeletedEvents;
 import com.neo.mapper.ProductMapper;
 import com.neo.repository.CategoryRepository;
 import com.neo.repository.ProductRepository;
-import com.neo.service.KafkaPublisher;
 import com.neo.service.ProductImageService;
 import com.neo.service.ProductService;
 import com.neo.service.validator.ImageFileValidator;
@@ -28,7 +28,7 @@ public class ProductServiceImpl implements ProductService {
   private final ProductRepository productRepository;
   private final CategoryRepository categoryRepository;
   private final ProductImageService productImageService;
-  private final KafkaPublisher kafkaPublisher;
+  private final ImageEvents imageEvents;
 
   private final ProductMapper productMapper;
 
@@ -40,14 +40,14 @@ public class ProductServiceImpl implements ProductService {
       ProductRepository productRepository,
       CategoryRepository categoryRepository,
       ProductImageService productImageService,
-      KafkaPublisher kafkaPublisher,
+      ImageEvents imageEvents,
       ProductAttributeValidator productAttributeValidator,
       ProductMapper productMapper,
       TransactionTemplate transactionTemplate) {
     this.productRepository = productRepository;
     this.categoryRepository = categoryRepository;
     this.productImageService = productImageService;
-    this.kafkaPublisher = kafkaPublisher;
+    this.imageEvents = imageEvents;
     this.productAttributeValidator = productAttributeValidator;
     this.productMapper = productMapper;
     this.transactionTemplate = transactionTemplate;
@@ -106,24 +106,21 @@ public class ProductServiceImpl implements ProductService {
 
   @Override
   public void deleteProduct(UUID productId) {
-    // Delete in a transaction, then publish MinIO cleanup only after it commits.
-    List<ProductImageDeletedEvent> events =
-        transactionTemplate.execute(
-            status -> {
-              Product product =
-                  productRepository
-                      .findById(productId)
-                      .orElseThrow(
-                          () -> new EntityNotFoundException("Product not found: " + productId));
-              List<ProductImageDeletedEvent> imageEvents =
-                  product.getImages().stream()
-                      .map(i -> ProductImageServiceImpl.toDeletedEvent(i, productId))
-                      .toList();
-              productRepository.delete(product);
-              return imageEvents;
-            });
-
-    events.forEach(e -> kafkaPublisher.deleteImage(e.productImageId().toString(), e));
+    // The delete and its MinIO cleanup events commit together (outbox)
+    transactionTemplate.executeWithoutResult(
+        status -> {
+          Product product =
+              productRepository
+                  .findById(productId)
+                  .orElseThrow(
+                      () -> new EntityNotFoundException("Product not found: " + productId));
+          List<ProductImageDeletedEvents> deletedEvents =
+              product.getImages().stream()
+                  .map(i -> ProductImageServiceImpl.toDeletedEvent(i, productId))
+                  .toList();
+          productRepository.delete(product);
+          deletedEvents.forEach(imageEvents::deleted);
+        });
   }
 
   @Override
