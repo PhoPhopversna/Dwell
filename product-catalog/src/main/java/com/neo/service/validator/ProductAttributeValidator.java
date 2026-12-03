@@ -11,7 +11,19 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class ProductAttributeValidator {
+
+  /** A product's attributes: defined keys, right types, every required one present. */
   public void validate(Category category, Map<String, Object> attributes) {
+    validate(category, attributes, true);
+  }
+
+  /** A variant's attributes: only what differs from the product, so nothing is required. */
+  public void validateVariant(Category category, Map<String, Object> attributes) {
+    validate(category, attributes, false);
+  }
+
+  private void validate(
+      Category category, Map<String, Object> attributes, boolean requireRequired) {
 
     List<String> errors = new ArrayList<>();
     List<AttributeDefinition> attriDefs = category.getAttributeDefinitions();
@@ -24,7 +36,7 @@ public class ProductAttributeValidator {
       knownKeys.add(def.getKey());
       Object value = attributes.get(def.getKey());
       if (value == null) {
-        if (def.isRequired()) {
+        if (requireRequired && def.isRequired()) {
           errors.add("Missing required attribute: " + def.getKey());
         }
         continue;

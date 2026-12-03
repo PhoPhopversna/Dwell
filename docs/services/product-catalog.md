@@ -81,6 +81,7 @@ GET routes are open to `CUSTOMER` and `ADMIN`; everything else is `ADMIN` only (
 
 - **Price:** a variant without `price` uses the product's `base_price`. The response shows both the override and the effective price.
 - **SKU:** unique across all variants (`VARIANT_SKU_EXISTS`, 409).
+- **Attributes** (`ProductAttributeValidator.validateVariant`): the same keys as the product, i.e. only keys defined on the product's category, with the defined type and options. **Nothing is required**: a variant lists only what differs from the product (`{"storage_gb": 512}`) and inherits the rest. A wrong key or value is a 400 listing every problem, as for products. Use the attribute's **key**, not its label.
 
 ### Images
 
@@ -206,7 +207,7 @@ Messages about the client's own input are returned as they are (validation field
 | `config` | `MinioConfig`, `MinioBucketInitializer`, `WebSocketConfig`, `WebSocketAuthInterceptor` (JWT on STOMP CONNECT), `SecurityConfig` (JWT + permission rules), `OpenApiConfig`, `logging/*` (correlation id in Kafka) |
 | `exception` | `GlobalExceptionHandler`, `AppException`, `EntityNotFoundException`, `AttributeValidationException` |
 
-## Tests (177)
+## Tests (183)
 
 For how each test works (setup, action and checks), see [testing/product-catalog.md](../testing/product-catalog.md).
 
@@ -259,10 +260,15 @@ Each controller test checks status codes, the response wrapper and validation.
 - Update copies every field, adds new images and keeps existing variants.
 - Delete removes the product, then publishes one cleanup event per image (nothing published if the product is missing).
 
-**`ProductVariantServiceImplTest`** (11)
+**`ProductVariantServiceImplTest`** (13)
 - Create with or without price (inherits `base_price`); duplicate SKU → conflict; missing product → error.
 - A variant of another product is "not found".
 - Update skips the SKU check when the SKU is unchanged; a taken SKU → conflict.
+- Create and update check the attributes against the product's category; when that fails nothing is saved or changed.
+
+**`ProductAttributeValidatorTest`** (4)
+- A product needs every required attribute; a variant needs none.
+- A variant can't use an unknown key (including the label instead of the key) or a wrong type or option.
 
 **`ProductImageServiceImplTest`** (12)
 - Upload stores the file in MinIO, verifies it, saves it at the next position and publishes the event.

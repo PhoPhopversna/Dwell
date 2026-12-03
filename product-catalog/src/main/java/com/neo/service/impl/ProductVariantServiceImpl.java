@@ -9,6 +9,7 @@ import com.neo.mapper.ProductMapper;
 import com.neo.repository.ProductRepository;
 import com.neo.repository.ProductVariantRepository;
 import com.neo.service.ProductVariantService;
+import com.neo.service.validator.ProductAttributeValidator;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
 import java.util.HashMap;
@@ -23,14 +24,17 @@ public class ProductVariantServiceImpl implements ProductVariantService {
   private final ProductVariantRepository productVariantRepository;
   private final ProductRepository productRepository;
   private final ProductMapper productMapper;
+  private final ProductAttributeValidator attributeValidator;
 
   public ProductVariantServiceImpl(
       ProductVariantRepository productVariantRepository,
       ProductRepository productRepository,
-      ProductMapper productMapper) {
+      ProductMapper productMapper,
+      ProductAttributeValidator attributeValidator) {
     this.productVariantRepository = productVariantRepository;
     this.productRepository = productRepository;
     this.productMapper = productMapper;
+    this.attributeValidator = attributeValidator;
   }
 
   @Override
@@ -43,6 +47,8 @@ public class ProductVariantServiceImpl implements ProductVariantService {
     if (productVariantRepository.existsBySku(request.getSku())) {
       throw duplicateSku(request.getSku());
     }
+    // Same keys and types as the product's category; nothing is required on a variant
+    attributeValidator.validateVariant(product.getCategory(), request.getAttributes());
 
     ProductVariant variant = new ProductVariant();
     apply(variant, request);
@@ -76,6 +82,7 @@ public class ProductVariantServiceImpl implements ProductVariantService {
         && productVariantRepository.existsBySku(request.getSku())) {
       throw duplicateSku(request.getSku());
     }
+    attributeValidator.validateVariant(variant.getProduct().getCategory(), request.getAttributes());
 
     apply(variant, request);
     return productMapper.toResponse(productVariantRepository.save(variant));
