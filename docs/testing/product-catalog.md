@@ -1,11 +1,11 @@
-# product-catalog tests (177)
+# product-catalog tests (183)
 
 `mvn -pl product-catalog test`. **Repository tests need Docker** (Testcontainers PostgreSQL); `ProductCatalogApplicationTests` needs your local PostgreSQL. See the [testing guide](README.md) for the patterns used. Service behaviour: [product-catalog](../services/product-catalog.md).
 
 | Layer | Classes | Tests |
 |---|---|---|
 | [Controllers](#controllers-webmvctest) | 5 | 45 |
-| [Services](#services-mockito) | 8 | 75 |
+| [Services](#services-mockito) | 9 | 81 |
 | [Repositories](#repositories-datajpatest-on-real-postgresql) | 6 | 25 |
 | [Kafka, errors, security, startup](#kafka-errors-security-startup) | 6 | 32 |
 
@@ -157,7 +157,7 @@ All dependencies mocked, including `ProductAttributeValidator`, `ProductImageSer
 | **delete** `deletesProductThenPublishesCleanupEventPerImage` | Product with 2 images | Row deleted **first**, then one `ProductImageDeletedEvent` per image with the right object and thumbnail names |
 | `missingProductThrowsAndPublishesNothing` | Unknown product | Not found; nothing deleted or published |
 
-### `ProductVariantServiceImplTest` (11)
+### `ProductVariantServiceImplTest` (13)
 
 Product `TS-1` with base price 20.00.
 
@@ -174,6 +174,19 @@ Product `TS-1` with base price 20.00.
 | `updateKeepingSkuSkipsDuplicateCheck` | Same SKU | Duplicate check never called |
 | `updateToTakenSkuConflicts` | SKU taken | Error; nothing saved |
 | `deleteRemovesFromProductAndRepository` | Delete | Removed from the product; `repository.delete` called |
+| `createChecksTheAttributesAgainstTheProductsCategoryAndSavesNothingWhenWrong` | The validator rejects the attributes | `validateVariant` called with the product's category; 400 error; nothing saved, no variant added |
+| `updateChecksTheAttributesTooAndLeavesTheVariantUnchangedWhenWrong` | The validator rejects the attributes | Error; nothing saved; the variant's attributes and price unchanged |
+
+### `ProductAttributeValidatorTest` (4)
+
+A real validator on a "Laptops" category with `storage_gb` (NUMBER, required) and `color` (SELECT silver/black, required).
+
+| Test | Checks |
+|---|---|
+| `aProductMustHaveEveryRequiredAttribute` | Product without `color` → `Missing required attribute: color` |
+| `aVariantOnlyNeedsWhatDiffersFromTheProduct` | Variant with only `storage_gb`, with no attributes, or with `null`: accepted |
+| `aVariantCantUseKeysTheCategoryDoesntDefine` | `Storage (GB)` (the label) and `DDD` → both `Unknown attribute for this category` |
+| `aVariantsValuesMustHaveTheDefinedType` | `"512"` → `storage_gb must be a number`; `red` → `color must be one of [silver, black]` |
 
 ### `ProductImageServiceImplTest` (12)
 

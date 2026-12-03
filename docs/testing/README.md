@@ -9,8 +9,8 @@ This guide explains how the tests are built and how each test works: what it set
 | common-kafka | 16 | [common-kafka.md](common-kafka.md) |
 | api-gateway | 22 | [api-gateway.md](api-gateway.md) |
 | identity | 73 | [identity.md](identity.md) |
-| product-catalog | 177 | [product-catalog.md](product-catalog.md) |
-| **Total** | **369** | |
+| product-catalog | 183 | [product-catalog.md](product-catalog.md) |
+| **Total** | **375** | |
 
 ## Running the tests
 
@@ -178,7 +178,7 @@ These have no direct tests. Changes there need extra care, or a test first.
 
 | Area | Class | What isn't tested |
 |---|---|---|
-| Attribute validation | `ProductAttributeValidator` | The type rules (TEXT, NUMBER, BOOLEAN, DATE, SELECT, MULTISELECT), required and unknown keys. Only mocked in `ProductServiceImplTest` |
+| Attribute validation | `ProductAttributeValidator` | TEXT, BOOLEAN, DATE and MULTISELECT rules (`ProductAttributeValidatorTest` covers required, unknown keys, NUMBER and SELECT) |
 | Roles | `RoleServiceImpl` | Every role endpoint's Keycloak calls |
 | Keycloak admin token | `KeycloakAdminServiceImpl` | Redis cache, refresh, fallback to a new login |
 | First admin | `AdminBootstrap` | Role and user creation, retries |

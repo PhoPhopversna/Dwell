@@ -10,12 +10,15 @@ import static org.mockito.Mockito.when;
 
 import com.neo.dto.ProductVariantRequest;
 import com.neo.dto.ProductVariantResponse;
+import com.neo.entity.Category;
 import com.neo.entity.Product;
 import com.neo.entity.ProductVariant;
 import com.neo.exception.AppException;
+import com.neo.exception.AttributeValidationException;
 import com.neo.mapper.ProductMapper;
 import com.neo.repository.ProductRepository;
 import com.neo.repository.ProductVariantRepository;
+import com.neo.service.validator.ProductAttributeValidator;
 import jakarta.persistence.EntityNotFoundException;
 import java.math.BigDecimal;
 import java.util.List;
@@ -37,6 +40,7 @@ class ProductVariantServiceImplTest {
   @Mock private ProductVariantRepository productVariantRepository;
   @Mock private ProductRepository productRepository;
   @Mock private ProductMapper productMapper;
+  @Mock private ProductAttributeValidator attributeValidator;
   @InjectMocks private ProductVariantServiceImpl service;
 
   private Product product;
@@ -175,6 +179,42 @@ class ProductVariantServiceImplTest {
     assertThatThrownBy(() -> service.update(product.getId(), v.getId(), request("TAKEN", null)))
         .isInstanceOf(AppException.class);
     verify(productVariantRepository, never()).save(any());
+  }
+
+  @Test
+  void createChecksTheAttributesAgainstTheProductsCategoryAndSavesNothingWhenWrong() {
+    Category shirts = new Category("Shirts", null);
+    product.setCategory(shirts);
+    when(productRepository.findById(product.getId())).thenReturn(Optional.of(product));
+    org.mockito.Mockito.doThrow(
+            new AttributeValidationException(
+                List.of("Unknown attribute for this category: size"), HttpStatus.BAD_REQUEST))
+        .when(attributeValidator)
+        .validateVariant(shirts, Map.of("size", "M"));
+
+    assertThatThrownBy(() -> service.create(product.getId(), request("TS-1-M", null)))
+        .isInstanceOf(AttributeValidationException.class);
+    verify(productVariantRepository, never()).save(any());
+    assertThat(product.getVariants()).isEmpty();
+  }
+
+  @Test
+  void updateChecksTheAttributesTooAndLeavesTheVariantUnchangedWhenWrong() {
+    Category shirts = new Category("Shirts", null);
+    product.setCategory(shirts);
+    ProductVariant variant = existing("TS-1-M");
+    org.mockito.Mockito.doThrow(
+            new AttributeValidationException(
+                List.of("size must be one of [S, M, L]"), HttpStatus.BAD_REQUEST))
+        .when(attributeValidator)
+        .validateVariant(shirts, Map.of("size", "M"));
+
+    assertThatThrownBy(
+            () -> service.update(product.getId(), variant.getId(), request("TS-1-M", "30.00")))
+        .isInstanceOf(AttributeValidationException.class);
+    verify(productVariantRepository, never()).save(any());
+    assertThat(variant.getVariantAttributes()).isEmpty();
+    assertThat(variant.getPriceOverride()).isNull();
   }
 
   @Test
